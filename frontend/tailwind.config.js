@@ -9,25 +9,67 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        zen: {
-          50: '#f8fafc',
-          100: '#f1f5f9',
-          200: '#e2e8f0',
-          300: '#cbd5e1',
-          400: '#94a3b8',
-          500: '#64748b',
-          600: '#475569',
-          700: '#334155',
-          800: '#1e293b',
-          900: '#0f172a',
-          950: '#020617',
+        canvas: {
+          light: '#f5f7f4',
+          dark: '#0c100e',
         },
-        accent: {
-          blue: '#3b82f6',
-          indigo: '#6366f1',
-          emerald: '#10b981',
-          rose: '#f43f5e',
-          amber: '#f59e0b',
+        surface: {
+          light: '#ffffff',
+          dark: '#131916',
+          muted: {
+            light: '#ecf1eb',
+            dark: '#18211c',
+          },
+        },
+        border: {
+          subtle: {
+            light: '#e1e7e0',
+            dark: '#1f2823',
+          },
+          strong: {
+            light: '#c8d3c6',
+            dark: '#2c3931',
+          },
+        },
+        ink: {
+          primary: {
+            light: '#131915',
+            dark: '#eef3ef',
+          },
+          secondary: {
+            light: '#47564d',
+            dark: '#93a398',
+          },
+          muted: {
+            light: '#7e9085',
+            dark: '#586b60',
+          },
+        },
+        matcha: {
+          50: '#f3f7f4',
+          100: '#e3eee5',
+          200: '#c6ddcc',
+          300: '#9ec4a7',
+          400: '#6ea67c',
+          500: '#488858',
+          600: '#346c43',
+          700: '#295435',
+          800: '#23442c',
+          900: '#1e3825',
+          DEFAULT: '#295435',
+          dark: '#52a472',
+        },
+        brand: {
+          DEFAULT: '#295435',
+          dark: '#52a472',
+          light: '#346c43',
+          tint: '#eaf2ec',
+          tintDark: '#16281e',
+        },
+        priority: {
+          high: '#b91c1c',
+          medium: '#b45309',
+          low: '#295435',
         },
       },
       fontFamily: {
@@ -38,6 +80,19 @@ module.exports = {
           'Segoe UI',
           'Roboto',
           'sans-serif',
+        ],
+        serif: [
+          'Newsreader',
+          'Georgia',
+          'Cambria',
+          'serif',
+        ],
+        mono: [
+          'JetBrains Mono',
+          'ui-monospace',
+          'SFMono-Regular',
+          'Menlo',
+          'monospace',
         ],
       },
     },
