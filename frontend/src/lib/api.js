@@ -80,6 +80,12 @@ export const saveFocusStats = (updates) => {
   const current = getFocusStats();
   const next = { ...current, ...updates };
   writeLocalCache({ focusStats: next });
+  if (getAuthToken()) {
+    request('/focus-stats', {
+      method: 'PUT',
+      body: JSON.stringify(next),
+    }).catch(() => {});
+  }
   return next;
 };
 
@@ -123,19 +129,39 @@ export const api = {
 
   getMe: () => request('/auth/me'),
 
+  updateProfile: (updates) =>
+    request('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    }),
+
+  getFocusStatsRemote: async () => {
+    try {
+      const res = await request('/focus-stats');
+      if (res.success && res.data) {
+        writeLocalCache({ focusStats: res.data });
+        return res.data;
+      }
+    } catch {
+      // Fallback to cached focus stats if offline
+    }
+    return getFocusStats();
+  },
+
   reseedDemo: async () => {
     clearLocalCache();
     return request('/auth/reseed', { method: 'POST' });
   },
 
-  // Tasks (with local-first durability across serverless cold-starts)
+  // Tasks (Postgres-authoritative with offline browser fallback)
   getTasks: async (params = {}) => {
-    const cache = readLocalCache();
-    let list = cache?.tasks;
-    if (!list) {
+    let list;
+    try {
       const res = await request('/tasks');
       list = res.data || [];
       writeLocalCache({ tasks: list });
+    } catch {
+      list = readLocalCache()?.tasks || [];
     }
     let filtered = [...list];
     if (params.priority && params.priority !== 'All') {
@@ -152,75 +178,55 @@ export const api = {
   },
 
   createTask: async (taskData) => {
-    let created;
-    try {
-      const res = await request('/tasks', {
-        method: 'POST',
-        body: JSON.stringify(taskData),
-      });
-      created = res.data;
-    } catch {
-      created = {
-        _id: 'local-' + Date.now().toString(36),
-        ...taskData,
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-      };
-    }
+    const res = await request('/tasks', {
+      method: 'POST',
+      body: JSON.stringify(taskData),
+    });
+    const created = res.data;
     const cache = readLocalCache() || {};
-    const nextTasks = [created, ...(cache.tasks || [])];
-    writeLocalCache({ tasks: nextTasks });
+    writeLocalCache({ tasks: [created, ...(cache.tasks || [])] });
     return { success: true, data: created };
   },
 
   updateTask: async (id, updates) => {
-    const cache = readLocalCache() || {};
-    const list = cache.tasks || [];
-    let updatedItem = null;
-    const nextTasks = list.map((t) => {
-      if (t._id === id) {
-        updatedItem = { ...t, ...updates };
-        return updatedItem;
-      }
-      return t;
+    const res = await request(`/tasks/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
     });
-    writeLocalCache({ tasks: nextTasks });
-    request(`/tasks/${id}`, { method: 'PUT', body: JSON.stringify(updates) }).catch(() => {});
-    return { success: true, data: updatedItem || { _id: id, ...updates } };
+    const updatedItem = res.data;
+    const cache = readLocalCache() || {};
+    writeLocalCache({
+      tasks: (cache.tasks || []).map((t) => (t._id === id ? updatedItem : t)),
+    });
+    return { success: true, data: updatedItem };
   },
 
   toggleTask: async (id) => {
+    const res = await request(`/tasks/${id}/toggle`, { method: 'PATCH' });
+    const toggled = res.data;
     const cache = readLocalCache() || {};
-    const list = cache.tasks || [];
-    let toggled = null;
-    const nextTasks = list.map((t) => {
-      if (t._id === id) {
-        toggled = { ...t, status: t.status === 'completed' ? 'pending' : 'completed' };
-        return toggled;
-      }
-      return t;
+    writeLocalCache({
+      tasks: (cache.tasks || []).map((t) => (t._id === id ? toggled : t)),
     });
-    writeLocalCache({ tasks: nextTasks });
-    request(`/tasks/${id}/toggle`, { method: 'PATCH' }).catch(() => {});
     return { success: true, data: toggled };
   },
 
   deleteTask: async (id) => {
+    await request(`/tasks/${id}`, { method: 'DELETE' });
     const cache = readLocalCache() || {};
-    const nextTasks = (cache.tasks || []).filter((t) => t._id !== id);
-    writeLocalCache({ tasks: nextTasks });
-    request(`/tasks/${id}`, { method: 'DELETE' }).catch(() => {});
+    writeLocalCache({ tasks: (cache.tasks || []).filter((t) => t._id !== id) });
     return { success: true, message: 'Deleted' };
   },
 
-  // Events
+  // Events (Postgres-authoritative with offline browser fallback)
   getEvents: async (params = {}) => {
-    const cache = readLocalCache();
-    let list = cache?.events;
-    if (!list) {
+    let list;
+    try {
       const res = await request('/events');
       list = res.data || [];
       writeLocalCache({ events: list });
+    } catch {
+      list = readLocalCache()?.events || [];
     }
     let filtered = [...list];
     if (params.category && params.category !== 'All') {
@@ -230,55 +236,45 @@ export const api = {
   },
 
   createEvent: async (eventData) => {
-    let created;
-    try {
-      const res = await request('/events', {
-        method: 'POST',
-        body: JSON.stringify(eventData),
-      });
-      created = res.data;
-    } catch {
-      created = {
-        _id: 'local-evt-' + Date.now().toString(36),
-        ...eventData,
-        createdAt: new Date().toISOString(),
-      };
-    }
+    const res = await request('/events', {
+      method: 'POST',
+      body: JSON.stringify(eventData),
+    });
+    const created = res.data;
     const cache = readLocalCache() || {};
     writeLocalCache({ events: [created, ...(cache.events || [])] });
     return { success: true, data: created };
   },
 
   updateEvent: async (id, updates) => {
-    const cache = readLocalCache() || {};
-    let updatedItem = null;
-    const nextEvents = (cache.events || []).map((e) => {
-      if (e._id === id) {
-        updatedItem = { ...e, ...updates };
-        return updatedItem;
-      }
-      return e;
+    const res = await request(`/events/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
     });
-    writeLocalCache({ events: nextEvents });
-    request(`/events/${id}`, { method: 'PUT', body: JSON.stringify(updates) }).catch(() => {});
-    return { success: true, data: updatedItem || { _id: id, ...updates } };
+    const updatedItem = res.data;
+    const cache = readLocalCache() || {};
+    writeLocalCache({
+      events: (cache.events || []).map((e) => (e._id === id ? updatedItem : e)),
+    });
+    return { success: true, data: updatedItem };
   },
 
   deleteEvent: async (id) => {
+    await request(`/events/${id}`, { method: 'DELETE' });
     const cache = readLocalCache() || {};
     writeLocalCache({ events: (cache.events || []).filter((e) => e._id !== id) });
-    request(`/events/${id}`, { method: 'DELETE' }).catch(() => {});
     return { success: true, message: 'Deleted' };
   },
 
-  // Notes
+  // Notes (Postgres-authoritative with offline browser fallback)
   getNotes: async (params = {}) => {
-    const cache = readLocalCache();
-    let list = cache?.notes;
-    if (!list) {
+    let list;
+    try {
       const res = await request('/notes');
       list = res.data || [];
       writeLocalCache({ notes: list });
+    } catch {
+      list = readLocalCache()?.notes || [];
     }
     const tagsSet = new Set();
     list.forEach((n) => n.tags?.forEach((t) => tagsSet.add(t)));
@@ -306,46 +302,33 @@ export const api = {
       : typeof noteData.tags === 'string'
       ? noteData.tags.split(',').map((t) => t.trim()).filter(Boolean)
       : [];
-    let created;
-    try {
-      const res = await request('/notes', {
-        method: 'POST',
-        body: JSON.stringify({ ...noteData, tags: cleanTags }),
-      });
-      created = res.data;
-    } catch {
-      created = {
-        _id: 'local-note-' + Date.now().toString(36),
-        ...noteData,
-        tags: cleanTags,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-    }
+    const res = await request('/notes', {
+      method: 'POST',
+      body: JSON.stringify({ ...noteData, tags: cleanTags }),
+    });
+    const created = res.data;
     const cache = readLocalCache() || {};
     writeLocalCache({ notes: [created, ...(cache.notes || [])] });
     return { success: true, data: created };
   },
 
   updateNote: async (id, updates) => {
-    const cache = readLocalCache() || {};
-    let updatedItem = null;
-    const nextNotes = (cache.notes || []).map((n) => {
-      if (n._id === id) {
-        updatedItem = { ...n, ...updates, updatedAt: new Date().toISOString() };
-        return updatedItem;
-      }
-      return n;
+    const res = await request(`/notes/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
     });
-    writeLocalCache({ notes: nextNotes });
-    request(`/notes/${id}`, { method: 'PUT', body: JSON.stringify(updates) }).catch(() => {});
-    return { success: true, data: updatedItem || { _id: id, ...updates } };
+    const updatedItem = res.data;
+    const cache = readLocalCache() || {};
+    writeLocalCache({
+      notes: (cache.notes || []).map((n) => (n._id === id ? updatedItem : n)),
+    });
+    return { success: true, data: updatedItem };
   },
 
   deleteNote: async (id) => {
+    await request(`/notes/${id}`, { method: 'DELETE' });
     const cache = readLocalCache() || {};
     writeLocalCache({ notes: (cache.notes || []).filter((n) => n._id !== id) });
-    request(`/notes/${id}`, { method: 'DELETE' }).catch(() => {});
     return { success: true, message: 'Deleted' };
   },
 

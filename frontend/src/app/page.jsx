@@ -79,15 +79,16 @@ export default function DashboardPage() {
     if (!isAuthenticated) return;
     try {
       setLoading(true);
-      const [tRes, eRes, nRes] = await Promise.all([
+      const [tRes, eRes, nRes, remoteStats] = await Promise.all([
         api.getTasks(),
         api.getEvents(),
         api.getNotes(),
+        api.getFocusStatsRemote(),
       ]);
       if (tRes.success) setTasks(tRes.data);
       if (eRes.success) setEvents(eRes.data);
       if (nRes.success) setNotes(nRes.data);
-      setFocusStats(getFocusStats());
+      setFocusStats(remoteStats || getFocusStats());
     } catch (e) {
       console.error(e);
     } finally {

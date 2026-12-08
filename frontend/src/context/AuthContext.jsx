@@ -49,10 +49,16 @@ export const AuthProvider = ({ children }) => {
         try {
           const res = await api.getMe();
           if (res.success && res.data) {
-            setUser((prev) => ({ ...res.data, ...(prev || {}) }));
+            setUser(res.data);
+            localStorage.setItem('zenspace_user', JSON.stringify(res.data));
           }
-        } catch {
-          // Keep cached user seamlessly on serverless cold-start
+        } catch (err) {
+          if (String(err?.message || '').toLowerCase().includes('unauthorized')) {
+            setToken(null);
+            setUser(null);
+            setAuthToken(null);
+            localStorage.removeItem('zenspace_user');
+          }
         }
       }
       setLoading(false);
@@ -113,6 +119,7 @@ export const AuthProvider = ({ children }) => {
       }
       return next;
     });
+    api.updateProfile(updates).catch(() => {});
   };
 
   const logout = () => {
