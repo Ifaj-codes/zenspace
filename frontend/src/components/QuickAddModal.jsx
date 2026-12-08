@@ -231,9 +231,9 @@ export default function QuickAddModal({ isOpen, onClose, onCreated, initialTab =
                   onChange={(e) => setTaskForm({ ...taskForm, priority: e.target.value })}
                   className="w-full px-3 py-2 text-xs font-display font-bold rounded-xl border-2 border-border-subtle-light dark:border-border-subtle-dark bg-canvas-light dark:bg-canvas-dark text-ink-primary-light dark:text-ink-primary-dark outline-none"
                 >
-                  <option value="High">🔥 High Priority</option>
-                  <option value="Medium">⚡ Medium Priority</option>
-                  <option value="Low">🌿 Low Priority</option>
+                  <option value="High">High Priority</option>
+                  <option value="Medium">Medium Priority</option>
+                  <option value="Low">Low Priority</option>
                 </select>
               </div>
             </div>

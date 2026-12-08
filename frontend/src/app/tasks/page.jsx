@@ -10,6 +10,7 @@ import ZenMascot from '../../components/ZenMascot';
 import CelebrationToast from '../../components/CelebrationToast';
 import QuickAddModal from '../../components/QuickAddModal';
 import TaskModal from '../../components/TaskModal';
+import CleanSelect from '../../components/CleanSelect';
 import {
   Check,
   Plus,
@@ -166,33 +167,37 @@ export default function TasksPage() {
             placeholder="Add a task, goal, or reminder... (Enter)"
             value={quickTitle}
             onChange={(e) => setQuickTitle(e.target.value)}
-            className="flex-1 px-3.5 py-2.5 text-sm font-medium rounded-xl bg-surface-muted-light/70 dark:bg-surface-muted-dark border-2 border-transparent focus:border-duo-green outline-none transition text-ink-primary-light dark:text-ink-primary-dark placeholder:text-ink-muted-light"
+            className="flex-1 h-10 px-3.5 text-sm font-medium rounded-xl bg-surface-muted-light/70 dark:bg-surface-muted-dark border border-transparent focus:border-duo-green outline-none transition text-ink-primary-light dark:text-ink-primary-dark placeholder:text-ink-muted-light"
           />
           <div className="flex items-center gap-2">
-            <select
+            <CleanSelect
               value={quickCategory}
-              onChange={(e) => setQuickCategory(e.target.value)}
-              className="px-3 py-2.5 text-xs font-display font-bold rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark border-2 border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark"
-            >
-              <option value="Work">Work</option>
-              <option value="Study">Study</option>
-              <option value="Project">Project</option>
-              <option value="Health">Health</option>
-              <option value="Personal">Personal</option>
-            </select>
-            <select
+              onChange={setQuickCategory}
+              ariaLabel="Category"
+              buttonClassName="h-10 px-3 min-w-[96px] text-xs font-display font-bold rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark border border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark cursor-pointer hover:border-border-strong-light"
+              options={[
+                { value: 'Work', label: 'Work' },
+                { value: 'Study', label: 'Study' },
+                { value: 'Project', label: 'Project' },
+                { value: 'Health', label: 'Health' },
+                { value: 'Personal', label: 'Personal' },
+              ]}
+            />
+            <CleanSelect
               value={quickPriority}
-              onChange={(e) => setQuickPriority(e.target.value)}
-              className="px-3 py-2.5 text-xs font-display font-bold rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark border-2 border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark"
-            >
-              <option value="High">🔥 High</option>
-              <option value="Medium">⚡ Medium</option>
-              <option value="Low">🌿 Low</option>
-            </select>
+              onChange={setQuickPriority}
+              ariaLabel="Priority"
+              buttonClassName="h-10 px-3 min-w-[92px] text-xs font-display font-bold rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark border border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark cursor-pointer hover:border-border-strong-light"
+              options={[
+                { value: 'High', label: 'High' },
+                { value: 'Medium', label: 'Medium' },
+                { value: 'Low', label: 'Low' },
+              ]}
+            />
             <button
               type="submit"
               disabled={!quickTitle.trim()}
-              className="btn-duo-green px-5 py-2.5 text-xs uppercase disabled:opacity-40"
+              className="btn-duo-green h-10 px-5 text-xs uppercase disabled:opacity-40"
             >
               Add
             </button>
@@ -202,37 +207,41 @@ export default function TasksPage() {
         {/* Filter Bar */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 text-xs">
           <div className="relative flex-1 max-w-sm">
-            <Search className="w-4 h-4 absolute left-3.5 top-2.5 text-ink-muted-light dark:text-ink-muted-dark" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted-light dark:text-ink-muted-dark pointer-events-none" />
             <input
               type="text"
               placeholder="Search tasks..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-3.5 py-2 rounded-xl bg-surface-light dark:bg-surface-dark border-2 border-border-subtle-light dark:border-border-subtle-dark focus:border-duo-green outline-none text-xs font-medium placeholder:text-ink-muted-light text-ink-primary-light dark:text-ink-primary-dark"
+              className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-surface-light dark:bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark focus:border-duo-green outline-none text-xs font-medium placeholder:text-ink-muted-light text-ink-primary-light dark:text-ink-primary-dark"
             />
           </div>
 
           <div className="flex items-center gap-2">
-            <select
+            <CleanSelect
               value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-surface-light dark:bg-surface-dark border-2 border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark font-display font-bold"
-            >
-              <option value="All">All Priorities</option>
-              <option value="High">High</option>
-              <option value="Medium">Medium</option>
-              <option value="Low">Low</option>
-            </select>
+              onChange={setPriorityFilter}
+              ariaLabel="Filter by priority"
+              buttonClassName="h-10 px-3 min-w-[118px] rounded-xl bg-surface-light dark:bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark font-display font-bold cursor-pointer hover:border-border-strong-light"
+              options={[
+                { value: 'All', label: 'All Priorities' },
+                { value: 'High', label: 'High' },
+                { value: 'Medium', label: 'Medium' },
+                { value: 'Low', label: 'Low' },
+              ]}
+            />
 
-            <select
+            <CleanSelect
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-surface-light dark:bg-surface-dark border-2 border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark font-display font-bold"
-            >
-              <option value="All">All Status</option>
-              <option value="pending">Pending</option>
-              <option value="completed">Completed</option>
-            </select>
+              onChange={setStatusFilter}
+              ariaLabel="Filter by status"
+              buttonClassName="h-10 px-3 min-w-[110px] rounded-xl bg-surface-light dark:bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark font-display font-bold cursor-pointer hover:border-border-strong-light"
+              options={[
+                { value: 'All', label: 'All Status' },
+                { value: 'pending', label: 'Pending' },
+                { value: 'completed', label: 'Completed' },
+              ]}
+            />
           </div>
         </div>
 

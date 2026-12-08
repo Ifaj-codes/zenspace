@@ -17,17 +17,16 @@ import QuickAddModal from '../components/QuickAddModal';
 import TaskModal from '../components/TaskModal';
 import EventModal from '../components/EventModal';
 import NoteModal from '../components/NoteModal';
+import CleanSelect from '../components/CleanSelect';
 import {
   Check,
   Clock,
   MapPin,
   Pin,
-  Sparkles,
-  CalendarDays,
-  BookOpen,
+  Calendar,
+  FileText,
   ArrowRight,
-  Zap,
-  Trophy,
+  Award,
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -40,16 +39,13 @@ export default function DashboardPage() {
   const [focusStats, setFocusStats] = useState(getFocusStats());
   const [loading, setLoading] = useState(true);
 
-  // Quick task input
   const [quickTitle, setQuickTitle] = useState('');
   const [quickPriority, setQuickPriority] = useState('Medium');
   const [quickCategory, setQuickCategory] = useState('Work');
   const [filterPriority, setFilterPriority] = useState('All');
 
-  // Celebration Toast
   const [toast, setToast] = useState({ visible: false, message: '', xp: 20 });
 
-  // Modals
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddInitialTab, setQuickAddInitialTab] = useState('task');
   const [selectedTask, setSelectedTask] = useState(null);
@@ -124,7 +120,7 @@ export default function DashboardPage() {
 
     if (willComplete) {
       playSuccessChime();
-      const cheers = ['Ring progress up!', 'Crushed it!', 'Momentum locked!', 'Awesome job!'];
+      const cheers = ['Nice work!', 'Task completed!', 'Keep going!', 'Well done!'];
       const msg = cheers[Math.floor(Math.random() * cheers.length)];
       showCelebration(msg, target.priority === 'High' ? 30 : 20);
     } else {
@@ -172,7 +168,7 @@ export default function DashboardPage() {
       weeklyMinutes: nextWeekly,
     });
     setFocusStats(updated);
-    showCelebration(`+${minutes}m Focus Logged!`, minutes * 2);
+    showCelebration(`+${minutes}m focused!`, minutes * 2);
   };
 
   const handleUpdateRingGoals = (goalUpdates) => {
@@ -195,15 +191,15 @@ export default function DashboardPage() {
         setTasks((prev) => [res.data, ...prev]);
       }
     }
-    showCelebration('Tiny steps added!', 15);
+    showCelebration('Steps added!', 15);
   };
 
   if (authLoading || (!isAuthenticated && loading)) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-canvas-light dark:bg-canvas-dark gap-3">
-        <ZenMascot size={72} className="animate-wiggle" />
-        <p className="font-display font-extrabold text-base text-duo-greenDark dark:text-duo-green">
-          Opening your ZenSpace...
+        <ZenMascot size={64} />
+        <p className="font-display font-bold text-sm text-ink-secondary-light dark:text-ink-secondary-dark">
+          Loading ZenSpace...
         </p>
       </div>
     );
@@ -217,17 +213,19 @@ export default function DashboardPage() {
   });
   const completedTasks = tasks.filter((t) => t.status === 'completed');
   const totalTasks = tasks.length;
-  const xpEarned =
+  const pointsEarned =
     completedTasks.reduce((sum, t) => sum + (t.priority === 'High' ? 30 : 20), 0) +
     focusStats.focusMinutesToday;
-  const goalXp = Math.max(120, totalTasks * 25 + focusStats.dailyFocusGoal);
-  const progressPercent = Math.min(100, Math.round((xpEarned / goalXp) * 100));
+  const goalPoints = Math.max(120, totalTasks * 25 + focusStats.dailyFocusGoal);
+  const progressPercent = Math.min(100, Math.round((pointsEarned / goalPoints) * 100));
 
   const todayEvents = events.filter((e) => e.date === todayStr);
   const upcomingEvents = events.filter((e) => e.date > todayStr).slice(0, 3);
   const allDone = totalTasks > 0 && tasks.every((t) => t.status === 'completed');
 
   const firstName = (user?.name || 'there').split(' ')[0];
+  const hour = new Date().getHours();
+  const timeGreeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   const priorityStyle = (p) => {
     if (p === 'High') {
@@ -250,14 +248,14 @@ export default function DashboardPage() {
         onDataRefresh={loadData}
       />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-7 py-6 sm:py-8 pb-24 md:pb-12 space-y-6">
-        {/* HERO BANNER: Mascot + Daily XP */}
-        <section className="card-duo p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5 bg-gradient-to-br from-white to-[#f2faee] dark:from-[#18241d] dark:to-[#142019]">
-          <div className="flex items-center gap-4">
-            <ZenMascot mood={allDone ? 'celebrate' : 'happy'} size={66} className="shrink-0 animate-wiggle" />
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green text-xs font-display font-extrabold mb-1">
-                <Sparkles className="w-3.5 h-3.5" />
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-7 py-6 sm:py-8 pb-24 md:pb-12 space-y-6">
+        {/* CLEAN EDITORIAL HEADER CARD */}
+        <section className="card-duo p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="flex items-center gap-4 flex-1 min-w-0">
+            <ZenMascot mood={allDone ? 'celebrate' : 'happy'} size={60} className="shrink-0" />
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-duo-greenDark dark:text-duo-green mb-1">
+                <Calendar className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {new Date().toLocaleDateString('en-US', {
                     weekday: 'long',
@@ -266,45 +264,43 @@ export default function DashboardPage() {
                   })}
                 </span>
               </div>
-              <h1 className="font-display font-black text-2xl sm:text-3xl tracking-tight text-ink-primary-light dark:text-ink-primary-dark">
-                {allDone ? `Rings closed, ${firstName}!` : `Hey ${firstName}, keep your momentum!`}
+              <h1 className="font-display font-black text-2xl sm:text-[28px] tracking-tight text-ink-primary-light dark:text-ink-primary-dark leading-tight">
+                {allDone ? `All caught up, ${firstName}!` : `${timeGreeting}, ${firstName}`}
               </h1>
-              <p className="text-xs sm:text-sm text-ink-secondary-light dark:text-ink-secondary-dark mt-0.5 font-medium">
+              <p className="text-xs sm:text-sm text-ink-secondary-light dark:text-ink-secondary-dark mt-1">
                 {pendingTasks.length === 0
-                  ? 'All tasks finished today. Start a reading sprint or relax.'
-                  : `${pendingTasks.length} task${pendingTasks.length > 1 ? 's' : ''} left • ${focusStats.focusMinutesToday}m focused today`}
+                  ? 'No pending tasks right now. Start a focus sprint or review your notes.'
+                  : `${pendingTasks.length} task${pendingTasks.length > 1 ? 's' : ''} remaining · ${focusStats.focusMinutesToday}m focused today`}
               </p>
             </div>
           </div>
 
-          <div className="w-full lg:w-72 bg-surface-muted-light dark:bg-surface-muted-dark p-3.5 rounded-2xl border-2 border-border-subtle-light dark:border-border-subtle-dark shrink-0">
-            <div className="flex items-center justify-between text-xs font-display font-extrabold mb-2">
+          <div className="w-full lg:w-72 bg-surface-muted-light dark:bg-surface-muted-dark p-4 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark shrink-0">
+            <div className="flex items-center justify-between text-xs font-display font-bold mb-2">
               <span className="flex items-center gap-1.5 text-ink-primary-light dark:text-ink-primary-dark">
-                <Trophy className="w-4 h-4 text-duo-gold fill-current" />
-                Daily XP
+                <Award className="w-4 h-4 text-duo-amber" />
+                <span>Daily Goal</span>
               </span>
-              <span className="text-duo-greenDark dark:text-duo-green font-mono">
-                {xpEarned} / {goalXp} XP
+              <span className="text-duo-greenDark dark:text-duo-green font-mono tabular-nums">
+                {pointsEarned} / {goalPoints} pts
               </span>
             </div>
 
-            <div className="w-full h-4 bg-[#dfe9db] dark:bg-[#27382e] rounded-full overflow-hidden p-0.5">
+            <div className="w-full h-3 bg-[#dfe9db] dark:bg-[#27382e] rounded-full overflow-hidden">
               <div
-                className="h-full bg-duo-green rounded-full transition-all duration-500 ease-out relative"
-                style={{ width: `${Math.max(progressPercent, 8)}%` }}
-              >
-                <div className="absolute top-0.5 left-2 right-2 h-1 bg-white/35 rounded-full" />
-              </div>
+                className="h-full bg-duo-green rounded-full transition-all duration-500 ease-out"
+                style={{ width: `${Math.max(progressPercent, 6)}%` }}
+              />
             </div>
 
-            <div className="flex items-center justify-between mt-2 text-[11px] font-bold text-ink-muted-light dark:text-ink-muted-dark">
-              <span>{completedTasks.length} tasks • {focusStats.focusMinutesToday}m focus</span>
-              <span>{progressPercent}%</span>
+            <div className="flex items-center justify-between mt-2 text-[11px] font-medium text-ink-muted-light dark:text-ink-muted-dark">
+              <span>{completedTasks.length} done · {focusStats.focusMinutesToday}m focus</span>
+              <span className="font-mono">{progressPercent}%</span>
             </div>
           </div>
         </section>
 
-        {/* SIMPLE, SPACIOUS 2x2 TELEMETRY & HELPER GRID (Zero Cramping, Zero Bloat) */}
+        {/* BALANCED 2x2 TELEMETRY & TOOLS GRID */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <ActivityRings
             tasksCompleted={completedTasks.length}
@@ -338,47 +334,51 @@ export default function DashboardPage() {
           />
         </section>
 
-        {/* INSTANT QUICK ADD BAR */}
+        {/* PIXEL-ALIGNED QUICK ADD BAR */}
         <section>
           <form
             onSubmit={handleCreateQuickTask}
-            className="card-duo p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+            className="card-duo p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
           >
             <input
               type="text"
               placeholder="Add a task for today... (Press Enter to save)"
               value={quickTitle}
               onChange={(e) => setQuickTitle(e.target.value)}
-              className="flex-1 px-3.5 py-2.5 text-sm font-medium rounded-xl bg-surface-muted-light/70 dark:bg-surface-muted-dark border-2 border-transparent focus:border-duo-green outline-none transition text-ink-primary-light dark:text-ink-primary-dark placeholder:text-ink-muted-light"
+              className="flex-1 h-11 px-3.5 text-sm font-medium rounded-xl bg-surface-muted-light/70 dark:bg-surface-muted-dark border border-transparent focus:border-duo-green outline-none transition text-ink-primary-light dark:text-ink-primary-dark placeholder:text-ink-muted-light"
             />
 
             <div className="flex items-center gap-2">
-              <select
+              <CleanSelect
                 value={quickCategory}
-                onChange={(e) => setQuickCategory(e.target.value)}
-                className="px-3 py-2.5 text-xs font-display font-bold rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark border-2 border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark"
-              >
-                <option value="Work">Work</option>
-                <option value="Study">Study</option>
-                <option value="Project">Project</option>
-                <option value="Health">Health</option>
-                <option value="Personal">Personal</option>
-              </select>
+                onChange={setQuickCategory}
+                ariaLabel="Category"
+                buttonClassName="h-11 px-3 min-w-[96px] text-xs font-display font-bold rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark border border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark cursor-pointer hover:border-border-strong-light"
+                options={[
+                  { value: 'Work', label: 'Work' },
+                  { value: 'Study', label: 'Study' },
+                  { value: 'Project', label: 'Project' },
+                  { value: 'Health', label: 'Health' },
+                  { value: 'Personal', label: 'Personal' },
+                ]}
+              />
 
-              <select
+              <CleanSelect
                 value={quickPriority}
-                onChange={(e) => setQuickPriority(e.target.value)}
-                className="px-3 py-2.5 text-xs font-display font-bold rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark border-2 border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark"
-              >
-                <option value="High">🔥 High</option>
-                <option value="Medium">⚡ Medium</option>
-                <option value="Low">🌿 Low</option>
-              </select>
+                onChange={setQuickPriority}
+                ariaLabel="Priority"
+                buttonClassName="h-11 px-3 min-w-[92px] text-xs font-display font-bold rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark border border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark cursor-pointer hover:border-border-strong-light"
+                options={[
+                  { value: 'High', label: 'High' },
+                  { value: 'Medium', label: 'Medium' },
+                  { value: 'Low', label: 'Low' },
+                ]}
+              />
 
               <button
                 type="submit"
                 disabled={!quickTitle.trim()}
-                className="btn-duo-green px-5 py-2.5 text-xs uppercase disabled:opacity-40"
+                className="btn-duo-green h-11 px-5 text-xs uppercase disabled:bg-surface-muted-light dark:disabled:bg-surface-muted-dark disabled:text-ink-muted-light disabled:border-border-subtle-light dark:disabled:border-border-subtle-dark disabled:cursor-not-allowed"
               >
                 Add
               </button>
@@ -387,12 +387,11 @@ export default function DashboardPage() {
         </section>
 
         {/* TASKS + SCHEDULE */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
-          {/* TASKS (7 cols) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <section className="lg:col-span-7 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display font-black text-lg text-ink-primary-light dark:text-ink-primary-dark flex items-center gap-2">
-                <span>Today's Tasks</span>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display font-extrabold text-lg text-ink-primary-light dark:text-ink-primary-dark flex items-center gap-2">
+                <span>Today&apos;s Tasks</span>
                 <span className="px-2 py-0.5 rounded-full text-xs bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green font-mono">
                   {pendingTasks.length}
                 </span>
@@ -405,7 +404,7 @@ export default function DashboardPage() {
                     onClick={() => setFilterPriority(p)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-display font-bold transition ${
                       filterPriority === p
-                        ? 'bg-white dark:bg-surface-dark text-duo-greenDark dark:text-duo-green shadow-xs'
+                        ? 'bg-white dark:bg-surface-dark text-duo-greenDark dark:text-duo-green shadow-sm'
                         : 'text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-primary-light'
                     }`}
                   >
@@ -417,16 +416,16 @@ export default function DashboardPage() {
 
             {pendingTasks.length === 0 ? (
               <div className="card-duo p-8 text-center space-y-2">
-                <ZenMascot mood="celebrate" size={56} className="mx-auto" />
-                <p className="font-display font-extrabold text-base text-ink-primary-light dark:text-ink-primary-dark">
-                  Nothing pending here!
+                <ZenMascot mood="celebrate" size={52} className="mx-auto" />
+                <p className="font-display font-bold text-sm text-ink-primary-light dark:text-ink-primary-dark">
+                  No pending tasks
                 </p>
-                <p className="text-xs text-ink-secondary-light dark:text-ink-secondary-dark">
-                  Add a new task above or use Zen Coach to plan your next sprint.
+                <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
+                  Add a task above or ask your assistant to plan the day.
                 </p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {pendingTasks.map((task) => (
                   <div
                     key={task._id}
@@ -438,19 +437,19 @@ export default function DashboardPage() {
                   >
                     <button
                       onClick={(e) => handleToggleTask(task._id, e)}
-                      title="Complete (+XP)"
-                      className="mt-0.5 w-7 h-7 rounded-xl border-2 border-[#b5ceb0] dark:border-[#3e5c4a] border-b-4 bg-canvas-light dark:bg-canvas-dark hover:border-duo-green hover:bg-duo-greenTint dark:hover:bg-duo-greenTintDark flex items-center justify-center transition active:translate-y-[2px] active:border-b-2 shrink-0"
+                      title="Mark complete"
+                      className="mt-0.5 w-6 h-6 rounded-lg border-2 border-[#b5ceb0] dark:border-[#3e5c4a] bg-canvas-light dark:bg-canvas-dark hover:border-duo-green hover:bg-duo-greenTint flex items-center justify-center transition shrink-0"
                     >
-                      <Check className="w-4 h-4 text-transparent group-hover:text-duo-green transition stroke-[3]" />
+                      <Check className="w-3.5 h-3.5 text-transparent group-hover:text-duo-green transition stroke-[2.75]" />
                     </button>
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-display font-extrabold text-[15px] text-ink-primary-light dark:text-ink-primary-dark group-hover:text-duo-greenDark dark:group-hover:text-duo-green transition leading-snug">
+                        <h3 className="font-display font-bold text-[15px] text-ink-primary-light dark:text-ink-primary-dark group-hover:text-duo-greenDark dark:group-hover:text-duo-green transition leading-snug">
                           {task.title}
                         </h3>
                         <span
-                          className={`text-[11px] font-display font-extrabold px-2.5 py-0.5 rounded-full border shrink-0 ${priorityStyle(
+                          className={`text-[11px] font-display font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${priorityStyle(
                             task.priority
                           )}`}
                         >
@@ -464,15 +463,17 @@ export default function DashboardPage() {
                         </p>
                       )}
 
-                      <div className="flex items-center flex-wrap gap-2 mt-2.5 text-[11px] font-bold">
-                        <span className="px-2 py-0.5 rounded-lg bg-duo-blueTint dark:bg-[#172e3a] text-duo-blueDark dark:text-duo-blue font-display">
-                          {task.courseCode || 'General'}
-                        </span>
-                        <span className="text-ink-muted-light dark:text-ink-muted-dark font-mono">
-                          Due {task.dueDate}
-                        </span>
-                        <span className="ml-auto text-duo-amber font-display font-extrabold flex items-center gap-0.5">
-                          <Zap className="w-3 h-3 fill-current" />+{task.priority === 'High' ? 30 : 20} XP
+                      <div className="flex items-center justify-between gap-2 mt-2 text-[11px]">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-md bg-duo-blueTint dark:bg-[#172e3a] text-duo-blueDark dark:text-duo-blue font-semibold">
+                            {task.courseCode || 'General'}
+                          </span>
+                          <span className="text-ink-muted-light dark:text-ink-muted-dark font-mono">
+                            Due {task.dueDate}
+                          </span>
+                        </div>
+                        <span className="font-mono font-bold text-duo-amberDark dark:text-duo-amber">
+                          +{task.priority === 'High' ? 30 : 20} pts
                         </span>
                       </div>
                     </div>
@@ -483,7 +484,7 @@ export default function DashboardPage() {
 
             {completedTasks.length > 0 && (
               <div className="pt-2">
-                <p className="text-xs font-display font-extrabold uppercase tracking-wider text-ink-muted-light dark:text-ink-muted-dark mb-2">
+                <p className="text-xs font-display font-bold uppercase tracking-wider text-ink-muted-light dark:text-ink-muted-dark mb-2">
                   Completed ({completedTasks.length})
                 </p>
                 <div className="space-y-2">
@@ -499,15 +500,15 @@ export default function DashboardPage() {
                       <div className="flex items-center gap-2.5 min-w-0">
                         <button
                           onClick={(e) => handleToggleTask(task._id, e)}
-                          className="w-5 h-5 rounded-lg bg-duo-green text-white flex items-center justify-center shrink-0"
+                          className="w-5 h-5 rounded-md bg-duo-green text-white flex items-center justify-center shrink-0"
                         >
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          <Check className="w-3.5 h-3.5 stroke-[2.75]" />
                         </button>
-                        <span className="text-xs font-semibold line-through text-ink-muted-light dark:text-ink-muted-dark truncate">
+                        <span className="text-xs font-medium line-through text-ink-muted-light dark:text-ink-muted-dark truncate">
                           {task.title}
                         </span>
                       </div>
-                      <span className="text-[11px] font-mono font-bold text-duo-greenDark dark:text-duo-green shrink-0">
+                      <span className="text-[11px] font-mono text-duo-greenDark dark:text-duo-green shrink-0">
                         Done
                       </span>
                     </div>
@@ -517,17 +518,16 @@ export default function DashboardPage() {
             )}
           </section>
 
-          {/* SCHEDULE (5 cols) */}
           <section className="lg:col-span-5 space-y-6">
             <div>
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="font-display font-black text-lg text-ink-primary-light dark:text-ink-primary-dark flex items-center gap-2">
-                  <CalendarDays className="w-5 h-5 text-duo-blue" />
-                  <span>Today's Schedule</span>
+              <div className="flex items-center justify-between mb-3.5">
+                <h2 className="font-display font-extrabold text-lg text-ink-primary-light dark:text-ink-primary-dark flex items-center gap-2">
+                  <Calendar className="w-[18px] h-[18px] text-duo-blue" />
+                  <span>Today&apos;s Schedule</span>
                 </h2>
                 <Link
                   href="/calendar"
-                  className="text-xs font-display font-extrabold text-duo-blueDark dark:text-duo-blue hover:underline flex items-center gap-1"
+                  className="text-xs font-display font-bold text-duo-blueDark dark:text-duo-blue hover:underline flex items-center gap-1"
                 >
                   <span>Full Calendar</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -535,12 +535,12 @@ export default function DashboardPage() {
               </div>
 
               {todayEvents.length === 0 ? (
-                <div className="card-duo p-6 text-center space-y-1.5">
-                  <p className="font-display font-extrabold text-sm text-ink-primary-light dark:text-ink-primary-dark">
-                    Open schedule today!
+                <div className="card-duo p-6 text-center space-y-1">
+                  <p className="font-display font-bold text-sm text-ink-primary-light dark:text-ink-primary-dark">
+                    Open schedule today
                   </p>
                   <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                    Use a Focus Sprint or add an event on your calendar.
+                    Add an event on your calendar whenever you want.
                   </p>
                 </div>
               ) : (
@@ -552,24 +552,24 @@ export default function DashboardPage() {
                         setSelectedEvent(evt);
                         setEventModalOpen(true);
                       }}
-                      className="card-duo p-4 border-l-[6px] border-l-duo-blue cursor-pointer hover:border-duo-blue transition"
+                      className="card-duo p-4 border-l-4 border-l-duo-blue cursor-pointer hover:border-duo-blue transition"
                     >
                       <div className="flex items-center justify-between mb-1.5">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-duo-blueDark dark:text-duo-blue">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-duo-blueDark dark:text-duo-blue">
                           <Clock className="w-3.5 h-3.5" />
                           {evt.startTime} – {evt.endTime}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-display font-extrabold bg-duo-blueTint dark:bg-[#172e3a] text-duo-blueDark dark:text-duo-blue">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-display font-bold bg-duo-blueTint dark:bg-[#172e3a] text-duo-blueDark dark:text-duo-blue">
                           {evt.category}
                         </span>
                       </div>
-                      <h3 className="font-display font-extrabold text-sm text-ink-primary-light dark:text-ink-primary-dark">
+                      <h3 className="font-display font-bold text-sm text-ink-primary-light dark:text-ink-primary-dark">
                         {evt.title}
                       </h3>
                       {evt.location && (
-                        <p className="text-xs text-ink-secondary-light dark:text-ink-secondary-dark mt-1.5 flex items-center gap-1 font-medium">
+                        <p className="text-xs text-ink-secondary-light dark:text-ink-secondary-dark mt-1.5 flex items-center gap-1">
                           <MapPin className="w-3.5 h-3.5 text-duo-teal shrink-0" />
-                          {evt.location}
+                          <span>{evt.location}</span>
                         </p>
                       )}
                     </div>
@@ -580,10 +580,10 @@ export default function DashboardPage() {
 
             {upcomingEvents.length > 0 && (
               <div>
-                <h3 className="font-display font-extrabold text-sm uppercase tracking-wide text-ink-secondary-light dark:text-ink-secondary-dark mb-3">
+                <h3 className="font-display font-bold text-xs uppercase tracking-wider text-ink-secondary-light dark:text-ink-secondary-dark mb-3">
                   Coming Up
                 </h3>
-                <div className="card-duo divide-y-2 divide-border-subtle-light dark:divide-border-subtle-dark overflow-hidden">
+                <div className="card-duo divide-y divide-border-subtle-light dark:divide-border-subtle-dark overflow-hidden">
                   {upcomingEvents.map((evt) => (
                     <div
                       key={evt._id}
@@ -601,7 +601,7 @@ export default function DashboardPage() {
                           {evt.location || evt.category}
                         </p>
                       </div>
-                      <span className="px-2.5 py-1 rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark font-mono text-[11px] font-bold text-ink-secondary-light dark:text-ink-secondary-dark shrink-0">
+                      <span className="px-2.5 py-1 rounded-lg bg-surface-muted-light dark:bg-surface-muted-dark font-mono text-[11px] font-semibold text-ink-secondary-light dark:text-ink-secondary-dark shrink-0">
                         {new Date(evt.date + 'T00:00:00').toLocaleDateString('en-US', {
                           month: 'short',
                           day: 'numeric',
@@ -618,13 +618,13 @@ export default function DashboardPage() {
         {/* PINNED NOTES */}
         <section className="pt-2">
           <div className="flex items-center justify-between mb-3.5">
-            <h2 className="font-display font-black text-lg text-ink-primary-light dark:text-ink-primary-dark flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-duo-teal" />
+            <h2 className="font-display font-extrabold text-lg text-ink-primary-light dark:text-ink-primary-dark flex items-center gap-2">
+              <FileText className="w-[18px] h-[18px] text-duo-teal" />
               <span>Pinned Notes</span>
             </h2>
             <Link
               href="/notes"
-              className="text-xs font-display font-extrabold text-duo-greenDark dark:text-duo-green hover:underline flex items-center gap-1"
+              className="text-xs font-display font-bold text-duo-greenDark dark:text-duo-green hover:underline flex items-center gap-1"
             >
               <span>All Notes ({notes.length})</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -643,18 +643,18 @@ export default function DashboardPage() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-1.5">
-                    <h3 className="font-display font-extrabold text-sm text-ink-primary-light dark:text-ink-primary-dark group-hover:text-duo-greenDark dark:group-hover:text-duo-green line-clamp-1 transition">
+                    <h3 className="font-display font-bold text-sm text-ink-primary-light dark:text-ink-primary-dark group-hover:text-duo-greenDark dark:group-hover:text-duo-green line-clamp-1 transition">
                       {note.title}
                     </h3>
                     {note.isPinned && <Pin className="w-3.5 h-3.5 text-duo-amber fill-current shrink-0" />}
                   </div>
                   <p className="text-xs text-ink-secondary-light dark:text-ink-secondary-dark line-clamp-3 leading-relaxed">
-                    {note.content.replace(/[#*`>-]/g, '').trim()}
+                    {note.content.replace(/^[#>*\s-]+/gm, '').replace(/[*`]/g, '').trim()}
                   </p>
                 </div>
 
                 <div className="mt-3 pt-2.5 border-t border-border-subtle-light dark:border-border-subtle-dark flex items-center justify-between text-[11px]">
-                  <span className="px-2 py-0.5 rounded-lg bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green font-mono font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green font-mono font-semibold">
                     {note.tags?.[0] ? `#${note.tags[0]}` : '#note'}
                   </span>
                   <span className="font-mono text-ink-muted-light dark:text-ink-muted-dark">

@@ -418,11 +418,11 @@ function buildVerifiedToolSummaryFallback({ lastText, sources, mathRes, context 
   if (parts.length === 0) {
     const pending = (context?.tasks || []).filter((t) => t.status !== 'completed');
     parts.push(
-      `### Zen AI Cooldown / Tool Mode\nThe shared free cloud AI gateway is cooling down briefly (~30s). Meanwhile, your workspace has **${pending.length} pending tasks**. Wait a few seconds and retry, or add a free **Gemini / Groq key** in **AI Engine Settings** for unlimited instant speed!`
+      `### Assistant Gateway Busy\nThe shared free cloud model is temporarily busy (~30s). Meanwhile, your workspace has **${pending.length} pending tasks**. Wait a few seconds and retry, or add a free **Gemini / Groq key** in **Model Settings** for instant speed.`
     );
   } else {
     parts.push(
-      `> *Note: Live web search & math tools completed above; the shared free LLM gateway had a brief cooldown.*`
+      `> *Live search & calculation tools completed above; the shared free gateway had a brief cooldown.*`
     );
   }
   return parts.join('\n\n');

@@ -136,9 +136,9 @@ export default function TaskModal({ isOpen, onClose, task, onUpdated, onDeleted 
                 onChange={(e) => setForm({ ...form, priority: e.target.value })}
                 className="w-full px-3 py-2 text-xs font-display font-bold rounded-xl border-2 border-border-subtle-light dark:border-border-subtle-dark bg-canvas-light dark:bg-canvas-dark text-ink-primary-light dark:text-ink-primary-dark outline-none"
               >
-                <option value="High">🔥 High</option>
-                <option value="Medium">⚡ Medium</option>
-                <option value="Low">🌿 Low</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
               </select>
             </div>
           </div>

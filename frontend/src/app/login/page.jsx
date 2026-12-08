@@ -85,7 +85,7 @@ export default function LoginPage() {
               Welcome to ZenSpace!
             </h1>
             <p className="text-sm text-ink-secondary-light dark:text-ink-secondary-dark font-medium">
-              Smart activity rings, focus waves, calendar sync & AI coach — built for everyone.
+              Tasks, schedule, notes, focus timer & assistant — built for daily calm.
             </p>
           </div>
 
@@ -98,18 +98,19 @@ export default function LoginPage() {
                 className="btn-duo-green w-full py-3.5 px-4 flex items-center justify-center gap-2 text-sm uppercase disabled:opacity-60"
               >
                 <Zap className="w-4 h-4 fill-current text-duo-gold" />
-                <span>{submitting ? 'Opening workspace...' : 'Try Live Workspace (1-Click)'}</span>
+                <span>{submitting ? 'Opening workspace...' : 'Open Demo Workspace'}</span>
               </button>
               <p className="text-[11px] font-semibold text-center text-ink-muted-light dark:text-ink-muted-dark mt-2">
-                Instant access • Customize your name & goals anytime
+                No sign-up needed • Personalize your name & goals anytime
               </p>
             </div>
 
-            <div className="relative flex items-center justify-center">
-              <div className="border-t-2 border-border-subtle-light dark:border-border-subtle-dark w-full" />
-              <span className="bg-surface-light dark:bg-surface-dark px-3 font-display font-extrabold text-[11px] uppercase text-ink-muted-light dark:text-ink-muted-dark">
+            <div className="flex items-center gap-3">
+              <div className="h-px flex-1 bg-border-subtle-light dark:border-border-subtle-dark border-t border-border-subtle-light dark:border-border-subtle-dark" />
+              <span className="font-display font-extrabold text-[11px] uppercase text-ink-muted-light dark:text-ink-muted-dark shrink-0">
                 or sign in
               </span>
+              <div className="h-px flex-1 bg-border-subtle-light dark:border-border-subtle-dark border-t border-border-subtle-light dark:border-border-subtle-dark" />
             </div>
 
             {error && (

@@ -9,9 +9,10 @@ import { isSoundEnabled, toggleSoundSetting } from '../lib/sound';
 import ZenMascot from './ZenMascot';
 import {
   Home,
-  CalendarDays,
+  Calendar,
   CheckSquare,
-  BookOpen,
+  FileText,
+  MessageCircle,
   Plus,
   Sun,
   Moon,
@@ -20,8 +21,7 @@ import {
   Volume2,
   VolumeX,
   Flame,
-  UserCheck,
-  Sparkles,
+  User,
 } from 'lucide-react';
 import { api } from '../lib/api';
 
@@ -41,11 +41,11 @@ export default function Navbar({ onOpenQuickAdd, onDataRefresh, streakCount = 5 
   }, []);
 
   const navItems = [
-    { label: 'Today', href: '/', icon: Home, color: 'text-[#58cc02]' },
-    { label: 'Zen AI', href: '/ai', icon: Sparkles, color: 'text-[#58cc02]' },
-    { label: 'Calendar', href: '/calendar', icon: CalendarDays, color: 'text-[#1cb0f6]' },
-    { label: 'Tasks', href: '/tasks', icon: CheckSquare, color: 'text-[#ff9600]' },
-    { label: 'Notes', href: '/notes', icon: BookOpen, color: 'text-[#2bb673]' },
+    { label: 'Today', href: '/', icon: Home, color: 'text-[#46a302]' },
+    { label: 'Calendar', href: '/calendar', icon: Calendar, color: 'text-[#1899d6]' },
+    { label: 'Tasks', href: '/tasks', icon: CheckSquare, color: 'text-[#e08400]' },
+    { label: 'Notes', href: '/notes', icon: FileText, color: 'text-[#2bb673]' },
+    { label: 'Assistant', href: '/ai', icon: MessageCircle, color: 'text-[#46a302]' },
   ];
 
   const handleToggleSound = () => {
@@ -84,22 +84,22 @@ export default function Navbar({ onOpenQuickAdd, onDataRefresh, streakCount = 5 
 
   return (
     <>
-      {/* DESKTOP LEFT SIDEBAR */}
-      <aside className="hidden md:flex flex-col justify-between w-64 shrink-0 border-r-2 border-border-subtle-light dark:border-border-subtle-dark bg-surface-light dark:bg-surface-dark sticky top-0 h-screen px-4 py-5 z-30">
+      {/* DESKTOP SIDEBAR */}
+      <aside className="hidden md:flex flex-col justify-between w-60 shrink-0 border-r border-border-subtle-light dark:border-border-subtle-dark bg-surface-light dark:bg-surface-dark sticky top-0 h-screen px-4 py-5 z-30">
         <div className="space-y-6">
-          <Link href="/" className="flex items-center gap-2.5 px-2 group">
-            <ZenMascot size={38} className="group-hover:scale-105 transition-transform" />
-            <div>
+          <div className="flex items-center gap-2.5 px-2 group">
+            <ZenMascot size={38} />
+            <Link href="/" className="min-w-0">
               <span className="font-display font-black text-xl tracking-tight text-duo-greenDark dark:text-duo-green block leading-none">
                 zenspace
               </span>
-              <span className="text-[11px] font-bold text-ink-muted-light dark:text-ink-muted-dark">
-                Focus & Flow
+              <span className="text-[11px] font-semibold text-ink-muted-light dark:text-ink-muted-dark mt-0.5 block">
+                Daily Planner
               </span>
-            </div>
-          </Link>
+            </Link>
+          </div>
 
-          <nav className="space-y-1.5">
+          <nav className="space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
@@ -107,13 +107,13 @@ export default function Navbar({ onOpenQuickAdd, onDataRefresh, streakCount = 5 
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center gap-3.5 px-3.5 py-3 rounded-2xl font-display font-extrabold text-sm uppercase tracking-wide transition-all ${
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-display font-bold text-sm transition-all ${
                     isActive
-                      ? 'bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green border-2 border-[#a5e878] dark:border-[#3c6e26]'
-                      : 'text-ink-secondary-light dark:text-ink-secondary-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark border-2 border-transparent'
+                      ? 'bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green border border-[#b7ea96] dark:border-[#3c6e26]'
+                      : 'text-ink-secondary-light dark:text-ink-secondary-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark border border-transparent'
                   }`}
                 >
-                  <Icon className={`w-5 h-5 ${isActive ? 'text-duo-green' : item.color}`} />
+                  <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-duo-greenDark dark:text-duo-green' : item.color}`} />
                   <span>{item.label}</span>
                 </Link>
               );
@@ -122,39 +122,39 @@ export default function Navbar({ onOpenQuickAdd, onDataRefresh, streakCount = 5 
 
           <button
             onClick={onOpenQuickAdd}
-            className="w-full btn-duo-green py-3 px-4 flex items-center justify-center gap-2 text-sm uppercase"
+            className="w-full btn-duo-green h-10 px-4 flex items-center justify-center gap-2 text-xs uppercase tracking-wide"
           >
-            <Plus className="w-4 h-4 stroke-[3]" />
+            <Plus className="w-4 h-4 stroke-[2.75]" />
             <span>Quick Add</span>
           </button>
         </div>
 
-        {/* Bottom Profile & Controls */}
-        <div className="space-y-3 pt-4 border-t-2 border-border-subtle-light dark:border-border-subtle-dark">
-          <div className="flex items-center justify-between gap-2 px-1">
+        {/* Bottom Controls & Profile */}
+        <div className="space-y-3 pt-4 border-t border-border-subtle-light dark:border-border-subtle-dark">
+          <div className="flex items-center justify-between gap-2">
             <div
-              title="Weekly Momentum"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-duo-amberTint dark:bg-[#2f2412] text-duo-amber font-display font-extrabold text-xs"
+              title="Active days this week"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-duo-amberTint dark:bg-[#2f2412] text-duo-amberDark dark:text-duo-amber font-display font-bold text-xs"
             >
-              <Flame className="w-4 h-4 fill-current" />
-              <span>{streakCount}d active</span>
+              <Flame className="w-3.5 h-3.5 fill-current" />
+              <span>{streakCount}d streak</span>
             </div>
 
             <div className="flex items-center gap-1.5">
               <button
                 onClick={handleToggleSound}
-                title={soundOn ? 'Mute chimes' : 'Enable chimes'}
-                className="p-2 rounded-xl border-2 border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark transition"
+                title={soundOn ? 'Mute sounds' : 'Enable sounds'}
+                className="p-2 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark transition"
               >
-                {soundOn ? <Volume2 className="w-4 h-4 text-duo-green" /> : <VolumeX className="w-4 h-4" />}
+                {soundOn ? <Volume2 className="w-4 h-4 text-duo-greenDark dark:text-duo-green" /> : <VolumeX className="w-4 h-4" />}
               </button>
 
               <button
                 onClick={toggleTheme}
-                title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                className="p-2 rounded-xl border-2 border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark transition"
+                title={isDark ? 'Light mode' : 'Dark mode'}
+                className="p-2 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark transition"
               >
-                {isDark ? <Sun className="w-4 h-4 text-duo-gold" /> : <Moon className="w-4 h-4 text-duo-greenDark" />}
+                {isDark ? <Sun className="w-4 h-4 text-duo-gold" /> : <Moon className="w-4 h-4 text-ink-secondary-light" />}
               </button>
             </div>
           </div>
@@ -165,23 +165,23 @@ export default function Navbar({ onOpenQuickAdd, onDataRefresh, streakCount = 5 
                 setProfileOpen(!profileOpen);
                 setEditingName(false);
               }}
-              className="w-full flex items-center gap-2.5 p-2 rounded-2xl border-2 border-border-subtle-light dark:border-border-subtle-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark transition text-left"
+              className="w-full flex items-center gap-2.5 p-2 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark transition text-left"
             >
-              <div className="w-9 h-9 rounded-full bg-duo-green text-white flex items-center justify-center font-display font-black text-sm shrink-0 border-b-2 border-duo-greenDark">
-                {user?.name ? user.name.slice(0, 1).toUpperCase() : 'Z'}
+              <div className="w-8 h-8 rounded-full bg-duo-green text-white flex items-center justify-center font-display font-bold text-xs shrink-0">
+                {user?.name ? user.name.slice(0, 1).toUpperCase() : 'A'}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="font-display font-bold text-xs text-ink-primary-light dark:text-ink-primary-dark truncate">
                   {user?.name || 'Alex Rivera'}
                 </p>
-                <p className="text-[10px] font-semibold text-ink-muted-light dark:text-ink-muted-dark truncate">
+                <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark truncate">
                   {user?.workspace || 'Personal & Study'}
                 </p>
               </div>
             </button>
 
             {profileOpen && (
-              <div className="absolute bottom-full left-0 mb-2 w-full rounded-2xl bg-surface-light dark:bg-surface-dark border-2 border-border-subtle-light dark:border-border-subtle-dark shadow-xl py-2 px-2 z-50 text-xs space-y-1">
+              <div className="absolute bottom-full left-0 mb-2 w-full rounded-xl bg-surface-light dark:bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark shadow-lg py-1.5 px-1.5 z-50 text-xs space-y-1">
                 {editingName ? (
                   <form onSubmit={handleSaveName} className="p-1 space-y-2">
                     <input
@@ -190,10 +190,10 @@ export default function Navbar({ onOpenQuickAdd, onDataRefresh, streakCount = 5 
                       placeholder="Your name..."
                       value={nameInput}
                       onChange={(e) => setNameInput(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl border-2 border-duo-green bg-canvas-light dark:bg-canvas-dark text-xs outline-none"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-duo-green bg-canvas-light dark:bg-canvas-dark text-xs outline-none"
                     />
                     <button type="submit" className="btn-duo-green w-full py-1.5 text-[11px]">
-                      Save Name
+                      Save
                     </button>
                   </form>
                 ) : (
@@ -202,24 +202,24 @@ export default function Navbar({ onOpenQuickAdd, onDataRefresh, streakCount = 5 
                       setNameInput(user?.name || '');
                       setEditingName(true);
                     }}
-                    className="w-full text-left px-3 py-2 rounded-xl flex items-center gap-2 font-semibold text-ink-secondary-light dark:text-ink-secondary-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark transition"
+                    className="w-full text-left px-3 py-2 rounded-lg flex items-center gap-2 font-medium text-ink-secondary-light dark:text-ink-secondary-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark transition"
                   >
-                    <UserCheck className="w-3.5 h-3.5 text-duo-green" />
-                    <span>Customize your name</span>
+                    <User className="w-3.5 h-3.5 text-duo-greenDark dark:text-duo-green" />
+                    <span>Edit name</span>
                   </button>
                 )}
 
                 <button
                   onClick={handleReseed}
                   disabled={reseeding}
-                  className="w-full text-left px-3 py-2 rounded-xl flex items-center gap-2 font-semibold text-ink-secondary-light dark:text-ink-secondary-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark transition"
+                  className="w-full text-left px-3 py-2 rounded-lg flex items-center gap-2 font-medium text-ink-secondary-light dark:text-ink-secondary-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark transition"
                 >
                   <RotateCcw className={`w-3.5 h-3.5 ${reseeding ? 'animate-spin text-duo-green' : ''}`} />
                   <span>Reset sample data</span>
                 </button>
                 <button
                   onClick={handleLogout}
-                  className="w-full text-left px-3 py-2 rounded-xl flex items-center gap-2 font-semibold text-duo-coral hover:bg-duo-coralTint dark:hover:bg-rose-950/30 transition"
+                  className="w-full text-left px-3 py-2 rounded-lg flex items-center gap-2 font-medium text-duo-coral hover:bg-duo-coralTint dark:hover:bg-rose-950/30 transition"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Sign out</span>
@@ -231,13 +231,13 @@ export default function Navbar({ onOpenQuickAdd, onDataRefresh, streakCount = 5 
       </aside>
 
       {/* MOBILE TOP BAR */}
-      <header className="md:hidden sticky top-0 z-40 w-full bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-md border-b-2 border-border-subtle-light dark:border-border-subtle-dark px-4 py-2.5 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2">
+      <header className="md:hidden sticky top-0 z-40 w-full bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-md border-b border-border-subtle-light dark:border-border-subtle-dark px-4 py-2.5 flex items-center justify-between">
+        <div className="flex items-center gap-2">
           <ZenMascot size={30} />
-          <span className="font-display font-black text-lg text-duo-greenDark dark:text-duo-green">
+          <Link href="/" className="font-display font-black text-lg text-duo-greenDark dark:text-duo-green">
             zenspace
-          </span>
-        </Link>
+          </Link>
+        </div>
 
         <div className="flex items-center gap-1.5">
           <button
@@ -245,33 +245,33 @@ export default function Navbar({ onOpenQuickAdd, onDataRefresh, streakCount = 5 
             title="Quick Add"
             className="btn-duo-green px-2.5 py-1.5 text-xs flex items-center gap-1"
           >
-            <Plus className="w-3.5 h-3.5 stroke-[3]" />
+            <Plus className="w-3.5 h-3.5 stroke-[2.75]" />
             <span>Add</span>
           </button>
 
-          <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-duo-amberTint dark:bg-[#2f2412] text-duo-amber font-display font-extrabold text-xs">
+          <div className="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-duo-amberTint dark:bg-[#2f2412] text-duo-amberDark dark:text-duo-amber font-display font-bold text-xs">
             <Flame className="w-3.5 h-3.5 fill-current" />
             <span>{streakCount}</span>
           </div>
 
           <button
             onClick={handleToggleSound}
-            className="p-1.5 rounded-xl border-2 border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark"
+            className="p-1.5 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark"
           >
             {soundOn ? <Volume2 className="w-4 h-4 text-duo-green" /> : <VolumeX className="w-4 h-4" />}
           </button>
 
           <button
             onClick={toggleTheme}
-            className="p-1.5 rounded-xl border-2 border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark"
+            className="p-1.5 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark"
           >
-            {isDark ? <Sun className="w-4 h-4 text-duo-gold" /> : <Moon className="w-4 h-4 text-duo-greenDark" />}
+            {isDark ? <Sun className="w-4 h-4 text-duo-gold" /> : <Moon className="w-4 h-4 text-ink-secondary-light" />}
           </button>
 
           <button
             onClick={handleLogout}
             title="Sign out"
-            className="p-1.5 rounded-xl border-2 border-border-subtle-light dark:border-border-subtle-dark text-duo-coral"
+            className="p-1.5 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark text-duo-coral"
           >
             <LogOut className="w-4 h-4" />
           </button>
@@ -279,7 +279,7 @@ export default function Navbar({ onOpenQuickAdd, onDataRefresh, streakCount = 5 
       </header>
 
       {/* MOBILE BOTTOM TAB BAR */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-md border-t-2 border-border-subtle-light dark:border-border-subtle-dark px-1 py-1.5 flex items-center justify-around">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-md border-t border-border-subtle-light dark:border-border-subtle-dark px-1 py-1.5 flex items-center justify-around">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;

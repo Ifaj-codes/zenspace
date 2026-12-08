@@ -156,7 +156,7 @@ export default function NotesPage() {
                     {note.isPinned && <Pin className="w-4 h-4 text-duo-amber fill-current shrink-0" />}
                   </div>
                   <p className="text-xs text-ink-secondary-light dark:text-ink-secondary-dark line-clamp-4 leading-relaxed">
-                    {note.content.replace(/[#*`>-]/g, '').trim()}
+                    {note.content.replace(/^[#>*\s-]+/gm, '').replace(/[*`]/g, '').trim()}
                   </p>
                 </div>
 

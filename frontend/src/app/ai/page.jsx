@@ -12,7 +12,7 @@ import MarkdownMessage from '../../components/MarkdownMessage';
 import CelebrationToast from '../../components/CelebrationToast';
 import QuickAddModal from '../../components/QuickAddModal';
 import {
-  Sparkles,
+  MessageCircle,
   Send,
   Plus,
   Trash2,
@@ -41,6 +41,9 @@ import {
   ChevronDown,
   ChevronUp,
   Database,
+  FileText,
+  Image as ImageIcon,
+  Wrench,
 } from 'lucide-react';
 
 const THREADS_KEY = 'zenspace_ai_threads_v1';
@@ -474,7 +477,7 @@ export default function ZenAIPage() {
 
     persistThreads(workingThreads);
     setSending(true);
-    setLiveStatus('Connecting to Zen AI Ultra...');
+    setLiveStatus('Connecting...');
 
     const historyForApi =
       workingThreads
@@ -595,7 +598,7 @@ export default function ZenAIPage() {
   const handleExportMarkdown = () => {
     if (!activeThread) return;
     const md = activeThread.messages
-      .map((m) => `## ${m.role === 'user' ? 'User' : 'Zen AI Ultra'}\n\n${m.displayText || m.content}\n`)
+      .map((m) => `## ${m.role === 'user' ? 'User' : 'Assistant'}\n\n${m.displayText || m.content}\n`)
       .join('\n---\n\n');
     const blob = new Blob([md], { type: 'text/markdown' });
     const url = URL.createObjectURL(blob);
@@ -676,7 +679,7 @@ export default function ZenAIPage() {
             </p>
             {threads.length === 0 ? (
               <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark px-2 py-4">
-                Start your first Zen AI Ultra chat.
+                Start a new conversation.
               </p>
             ) : (
               threads.map((t) => (
@@ -733,20 +736,15 @@ export default function ZenAIPage() {
           {/* Top Bar */}
           <div className="px-4 sm:px-6 py-3 border-b-2 border-border-subtle-light dark:border-border-subtle-dark bg-surface-light/85 dark:bg-surface-dark/85 flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-duo-greenTint dark:bg-duo-greenTintDark flex items-center justify-center border border-[#a5e878] dark:border-[#3c6e26]">
-                <Sparkles className="w-4 h-4 text-duo-green" />
+              <div className="w-8 h-8 rounded-xl bg-duo-greenTint dark:bg-duo-greenTintDark flex items-center justify-center border border-[#b7ea96] dark:border-[#3c6e26]">
+                <MessageCircle className="w-4 h-4 text-duo-greenDark dark:text-duo-green" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="font-display font-black text-base text-ink-primary-light dark:text-ink-primary-dark leading-tight">
-                    Zen AI Ultra
-                  </h1>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-display font-extrabold bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green">
-                    AGENTIC
-                  </span>
-                </div>
-                <p className="text-[11px] font-semibold text-ink-muted-light dark:text-ink-muted-dark">
-                  Live Web • 3-AI Council • Code Artifacts • Full Workspace Control
+                <h1 className="font-display font-extrabold text-base text-ink-primary-light dark:text-ink-primary-dark leading-tight">
+                  ZenSpace Assistant
+                </h1>
+                <p className="text-[11px] font-medium text-ink-muted-light dark:text-ink-muted-dark">
+                  Web search, file reader, alarms, and workspace actions
                 </p>
               </div>
             </div>
@@ -762,7 +760,7 @@ export default function ZenAIPage() {
                     : 'bg-surface-muted-light dark:bg-surface-muted-dark border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark'
                 }`}
               >
-                Auto-Act: {autoRunActions ? 'ON' : 'OFF'}
+                Auto-Run: {autoRunActions ? 'ON' : 'OFF'}
               </button>
 
               {activeThread && (
@@ -808,10 +806,10 @@ export default function ZenAIPage() {
                 <ZenMascot mood="happy" size={82} className="mx-auto animate-wiggle" />
                 <div className="space-y-1.5">
                   <h2 className="font-display font-black text-2xl sm:text-3xl text-ink-primary-light dark:text-ink-primary-dark">
-                    Zen AI Ultra — Peak Intelligence
+                    How can I help today?
                   </h2>
                   <p className="text-sm text-ink-secondary-light dark:text-ink-secondary-dark max-w-lg mx-auto">
-                    Search the live web, convene a 3-AI Expert Council, inspect code & live HTML artifacts, upload files/images, talk by voice, or automate your entire workspace.
+                    Ask a question, search the web, upload code or notes, or tell me to set alarms and organize your tasks.
                   </p>
                 </div>
 
@@ -883,9 +881,10 @@ export default function ZenAIPage() {
                                 {msg.files.map((fname, i) => (
                                   <span
                                     key={i}
-                                    className="px-2 py-0.5 rounded-lg bg-black/15 text-[11px] font-mono"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/15 text-[11px] font-mono"
                                   >
-                                    📎 {fname}
+                                    <Paperclip className="w-3 h-3" />
+                                    <span>{fname}</span>
                                   </span>
                                 ))}
                               </div>
@@ -902,9 +901,10 @@ export default function ZenAIPage() {
                                 {msg.toolsUsed.map((tool) => (
                                   <span
                                     key={tool}
-                                    className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-duo-blueTint dark:bg-[#172e3a] text-duo-blueDark dark:text-duo-blue"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-duo-blueTint dark:bg-[#172e3a] text-duo-blueDark dark:text-duo-blue"
                                   >
-                                    ⚡ {tool.replace(/_/g, ' ')}
+                                    <Wrench className="w-2.5 h-2.5" />
+                                    <span>{tool.replace(/_/g, ' ')}</span>
                                   </span>
                                 ))}
                               </div>
@@ -1149,8 +1149,9 @@ export default function ZenAIPage() {
                     key={idx}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-duo-blueTint dark:bg-[#172e3a] text-duo-blueDark dark:text-duo-blue text-xs font-semibold"
                   >
-                    <span className="truncate max-w-[160px]">
-                      {f.isImage ? '🖼️' : '📄'} {f.name}
+                    <span className="inline-flex items-center gap-1.5 truncate max-w-[160px]">
+                      {f.isImage ? <ImageIcon className="w-3.5 h-3.5 shrink-0" /> : <FileText className="w-3.5 h-3.5 shrink-0" />}
+                      <span className="truncate">{f.name}</span>
                     </span>
                     <button
                       type="button"
