@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { serverStore } from '../../../lib/serverStore';
 
-// Common auth helper
 const getUserFromReq = (request) => {
   const authHeader = request.headers.get('authorization');
   return serverStore.verifyToken(authHeader);
@@ -18,10 +17,9 @@ export async function GET(request, { params }) {
   if (fullPath === 'health') {
     return NextResponse.json({
       status: 'healthy',
-      project: 'ZenSpace: Unified Minimalist Productivity Web Platform',
-      student: 'Nesar Uddin Ifag (ID: 1119004)',
-      course: 'CSE 324 – Web Technologies Sessional',
-      deployment: 'Vercel Serverless Edge Runtime',
+      project: 'ZenSpace — Smart Focus & Productivity Companion',
+      edition: 'Universal Edition',
+      deployment: 'Vercel Serverless Runtime',
       timestamp: new Date().toISOString(),
     });
   }
@@ -39,19 +37,18 @@ export async function GET(request, { params }) {
         id: found?._id || user.id,
         name: found?.name || user.name,
         email: found?.email || user.email,
-        studentId: found?.studentId || user.studentId,
-        department: found?.department || user.department,
+        role: found?.role || user.role || 'Explorer',
+        workspace: found?.workspace || user.workspace || 'Personal & Study',
       },
     });
   }
 
-  // Protected data access below
+  // Protected routes
   const user = getUserFromReq(request);
   if (!user) {
     return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
   }
 
-  // Sync Overview
   if (fullPath === 'sync/overview') {
     const today = new Date().toISOString().split('T')[0];
     const userTasks = store.tasks.filter((t) => t.userId === user.id);
@@ -89,7 +86,6 @@ export async function GET(request, { params }) {
     });
   }
 
-  // Sync Calendar
   if (fullPath === 'sync/calendar') {
     const month = searchParams.get('month');
     let events = store.events.filter((e) => e.userId === user.id);
@@ -137,7 +133,6 @@ export async function GET(request, { params }) {
     });
   }
 
-  // Get Tasks
   if (fullPath === 'tasks') {
     const priority = searchParams.get('priority');
     const status = searchParams.get('status');
@@ -153,7 +148,6 @@ export async function GET(request, { params }) {
     return NextResponse.json({ success: true, data: list });
   }
 
-  // Get Events
   if (fullPath === 'events') {
     const category = searchParams.get('category');
     let list = store.events.filter((e) => e.userId === user.id);
@@ -161,7 +155,6 @@ export async function GET(request, { params }) {
     return NextResponse.json({ success: true, data: list });
   }
 
-  // Get Notes
   if (fullPath === 'notes') {
     const tag = searchParams.get('tag');
     const search = searchParams.get('search');
@@ -173,7 +166,7 @@ export async function GET(request, { params }) {
     }
 
     const tagsSet = new Set();
-    store.notes.forEach((n) => n.tags?.forEach((t) => tagsSet.add(t)));
+    list.forEach((n) => n.tags?.forEach((t) => tagsSet.add(t)));
 
     return NextResponse.json({
       success: true,
@@ -191,10 +184,14 @@ export async function POST(request, { params }) {
   const store = serverStore.getStore();
   const body = await request.json().catch(() => ({}));
 
-  // Login
   if (fullPath === 'auth/login') {
     const { email, password } = body;
-    const found = store.users.find((u) => u.email.toLowerCase() === (email || '').toLowerCase());
+    const normalized = (email || '').toLowerCase();
+    // Support universal demo email (and legacy demo email seamlessly)
+    const found =
+      store.users.find((u) => u.email.toLowerCase() === normalized) ||
+      (normalized === 'student@baiust.edu.bd' ? store.users[0] : null);
+
     if (!found) {
       return NextResponse.json({ success: false, message: 'Invalid email or password' }, { status: 401 });
     }
@@ -211,16 +208,15 @@ export async function POST(request, { params }) {
           id: found._id,
           name: found.name,
           email: found.email,
-          studentId: found.studentId,
-          department: found.department,
+          role: found.role,
+          workspace: found.workspace,
         },
       },
     });
   }
 
-  // Register
   if (fullPath === 'auth/register') {
-    const { name, email, password, studentId, department } = body;
+    const { name, email, password, role, workspace } = body;
     if (!name || !email || !password) {
       return NextResponse.json({ success: false, message: 'Missing required fields' }, { status: 400 });
     }
@@ -228,16 +224,24 @@ export async function POST(request, { params }) {
     if (exists) {
       return NextResponse.json({ success: false, message: 'Email already registered' }, { status: 409 });
     }
+    const newUserId = serverStore.generateId();
     const newUser = {
-      _id: serverStore.generateId(),
+      _id: newUserId,
       name,
       email: email.toLowerCase(),
       passwordHash: bcrypt.hashSync(password, 10),
-      studentId: studentId || '1119004',
-      department: department || 'CSE',
+      role: role || 'Learner',
+      workspace: workspace || 'Personal & Study',
       createdAt: new Date().toISOString(),
     };
     store.users.push(newUser);
+
+    // Give new users clean starter sample items so the dashboard feels alive right away
+    const starter = serverStore.createStarterDataForUser(newUserId);
+    store.tasks.push(...starter.tasks);
+    store.events.push(...starter.events);
+    store.notes.push(...starter.notes);
+
     const token = serverStore.signToken(newUser);
     return NextResponse.json({
       success: true,
@@ -247,25 +251,22 @@ export async function POST(request, { params }) {
           id: newUser._id,
           name: newUser.name,
           email: newUser.email,
-          studentId: newUser.studentId,
-          department: newUser.department,
+          role: newUser.role,
+          workspace: newUser.workspace,
         },
       },
     });
   }
 
-  // Reseed demo data
   if (fullPath === 'auth/reseed') {
-    return NextResponse.json({ success: true, message: 'Demo reset' });
+    return NextResponse.json({ success: true, message: 'Workspace reset' });
   }
 
-  // Protected operations
   const user = getUserFromReq(request);
   if (!user) {
     return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
   }
 
-  // Create Task
   if (fullPath === 'tasks') {
     const newTask = {
       _id: serverStore.generateId(),
@@ -282,7 +283,6 @@ export async function POST(request, { params }) {
     return NextResponse.json({ success: true, data: newTask }, { status: 201 });
   }
 
-  // Create Event
   if (fullPath === 'events') {
     const newEvent = {
       _id: serverStore.generateId(),
@@ -292,7 +292,7 @@ export async function POST(request, { params }) {
       date: body.date,
       startTime: body.startTime || '09:00',
       endTime: body.endTime || '10:00',
-      category: body.category || 'Lecture',
+      category: body.category || 'Focus',
       location: body.location || '',
       createdAt: new Date().toISOString(),
     };
@@ -300,7 +300,6 @@ export async function POST(request, { params }) {
     return NextResponse.json({ success: true, data: newEvent }, { status: 201 });
   }
 
-  // Create Note
   if (fullPath === 'notes') {
     const cleanTags = Array.isArray(body.tags)
       ? body.tags
@@ -335,7 +334,6 @@ export async function PUT(request, { params }) {
   const store = serverStore.getStore();
   const body = await request.json().catch(() => ({}));
 
-  // Update Task: /api/tasks/[id]
   if (path[0] === 'tasks' && path[1]) {
     const idx = store.tasks.findIndex((t) => t._id === path[1]);
     if (idx !== -1) {
@@ -344,7 +342,6 @@ export async function PUT(request, { params }) {
     }
   }
 
-  // Update Event: /api/events/[id]
   if (path[0] === 'events' && path[1]) {
     const idx = store.events.findIndex((e) => e._id === path[1]);
     if (idx !== -1) {
@@ -353,7 +350,6 @@ export async function PUT(request, { params }) {
     }
   }
 
-  // Update Note: /api/notes/[id]
   if (path[0] === 'notes' && path[1]) {
     const idx = store.notes.findIndex((n) => n._id === path[1]);
     if (idx !== -1) {
@@ -373,7 +369,6 @@ export async function PATCH(request, { params }) {
   }
   const store = serverStore.getStore();
 
-  // Toggle Task: /api/tasks/[id]/toggle
   if (path[0] === 'tasks' && path[1] && path[2] === 'toggle') {
     const task = store.tasks.find((t) => t._id === path[1]);
     if (task) {

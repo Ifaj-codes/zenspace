@@ -4,14 +4,15 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
+import { playPopSound } from '../../lib/sound';
 import Navbar from '../../components/Navbar';
+import ZenMascot from '../../components/ZenMascot';
 import QuickAddModal from '../../components/QuickAddModal';
 import NoteModal from '../../components/NoteModal';
 import {
   Plus,
   Search,
   Pin,
-  Tag,
   BookOpen,
 } from 'lucide-react';
 
@@ -61,66 +62,62 @@ export default function NotesPage() {
   }, [loadNotes]);
 
   return (
-    <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark text-ink-primary-light dark:text-ink-primary-dark flex flex-col transition-colors">
+    <div className="min-h-screen flex flex-col md:flex-row bg-canvas-light dark:bg-canvas-dark text-ink-primary-light dark:text-ink-primary-dark transition-colors">
       <Navbar onOpenQuickAdd={() => setQuickAddOpen(true)} onDataRefresh={loadNotes} />
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-subtle-light dark:border-border-subtle-dark pb-5">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-7 py-6 sm:py-8 pb-24 md:pb-12 space-y-6">
+        <div className="card-duo p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs font-mono text-brand dark:text-brand-dark px-2 py-0.5 rounded bg-matcha-100/70 dark:bg-matcha-900/30">
-                Knowledge Base
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-serif font-medium tracking-tight">
+            <span className="inline-flex items-center gap-1.5 text-xs font-display font-extrabold text-duo-teal px-2.5 py-0.5 rounded-full bg-duo-greenTint dark:bg-duo-greenTintDark mb-1.5">
+              <BookOpen className="w-3.5 h-3.5" />
               Study Notebook
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-display font-black tracking-tight">
+              Your Notes
             </h1>
-            <p className="text-xs text-ink-secondary-light dark:text-ink-secondary-dark mt-0.5">
-              Course lecture notes, formula sheets, lab snippets, and project ideas.
-            </p>
           </div>
 
           <button
             onClick={() => setQuickAddOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-brand hover:bg-brand-light dark:bg-brand-dark dark:hover:bg-brand-dark/90 text-white dark:text-ink-primary-light shadow-xs transition self-start sm:self-auto"
+            className="btn-duo-green inline-flex items-center gap-1.5 px-4 py-2.5 text-xs uppercase self-start sm:self-auto"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4 stroke-[3]" />
             <span>New Note</span>
           </button>
         </div>
 
-        {/* Search & Tags */}
+        {/* Search & Tag Chips */}
         <div className="space-y-3">
           <div className="relative max-w-md">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-ink-muted-light dark:text-ink-muted-dark" />
+            <Search className="w-4 h-4 absolute left-3.5 top-2.5 text-ink-muted-light dark:text-ink-muted-dark" />
             <input
               type="text"
-              placeholder="Search across notes and tags..."
+              placeholder="Search formulas, lecture notes, or tags..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3.5 py-2 rounded-lg bg-surface-light dark:bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark focus:border-brand dark:focus:border-brand-dark outline-none text-xs placeholder:text-ink-muted-light text-ink-primary-light dark:text-ink-primary-dark shadow-xs"
+              className="w-full pl-10 pr-3.5 py-2 rounded-xl bg-surface-light dark:bg-surface-dark border-2 border-border-subtle-light dark:border-border-subtle-dark focus:border-duo-green outline-none text-xs font-medium placeholder:text-ink-muted-light text-ink-primary-light dark:text-ink-primary-dark"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto text-xs pb-1">
+          <div className="flex items-center gap-2 overflow-x-auto text-xs pb-1">
             <button
               onClick={() => setSelectedTag('All')}
-              className={`px-3 py-1 rounded-md transition ${
+              className={`px-3.5 py-1.5 rounded-xl font-display font-extrabold transition shrink-0 border-2 ${
                 selectedTag === 'All'
-                  ? 'bg-matcha-100 dark:bg-matcha-900/40 font-semibold text-brand dark:text-brand-dark shadow-xs'
-                  : 'text-ink-secondary-light dark:text-ink-secondary-dark hover:text-ink-primary-light hover:bg-surface-muted-light/60'
+                  ? 'bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green border-[#a5e878] dark:border-[#3c6e26]'
+                  : 'bg-surface-light dark:bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark'
               }`}
             >
-              All Notes ({notes.length})
+              All ({notes.length})
             </button>
             {availableTags.map((t) => (
               <button
                 key={t}
                 onClick={() => setSelectedTag(t)}
-                className={`px-3 py-1 rounded-md transition font-mono ${
+                className={`px-3.5 py-1.5 rounded-xl font-mono font-bold transition shrink-0 border-2 ${
                   selectedTag === t
-                    ? 'bg-matcha-100 dark:bg-matcha-900/40 font-semibold text-brand dark:text-brand-dark shadow-xs'
-                    : 'text-ink-secondary-light dark:text-ink-secondary-dark hover:text-ink-primary-light hover:bg-surface-muted-light/60'
+                    ? 'bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green border-[#a5e878] dark:border-[#3c6e26]'
+                    : 'bg-surface-light dark:bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark text-ink-secondary-light dark:text-ink-secondary-dark'
                 }`}
               >
                 #{t}
@@ -129,14 +126,17 @@ export default function NotesPage() {
           </div>
         </div>
 
-        {/* Note Cards Grid */}
+        {/* Notes Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {notes.length === 0 ? (
-            <div className="col-span-full py-12 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark bg-surface-muted-light/40 dark:bg-surface-muted-dark/40 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark">
-              <p className="font-serif italic text-base text-ink-secondary-light dark:text-ink-secondary-dark mb-1">
-                No notes found.
+            <div className="col-span-full card-duo p-10 text-center space-y-2">
+              <ZenMascot size={56} className="mx-auto" />
+              <p className="font-display font-extrabold text-base text-ink-primary-light dark:text-ink-primary-dark">
+                No notes yet
               </p>
-              Capture formulas, lecture notes, or code cheat-sheets to keep them organized.
+              <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
+                Tap "New Note" to jot down exam formulas or class summaries.
+              </p>
             </div>
           ) : (
             notes.map((note) => (
@@ -146,32 +146,32 @@ export default function NotesPage() {
                   setSelectedNote(note);
                   setNoteModalOpen(true);
                 }}
-                className="p-4 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark bg-surface-light dark:bg-surface-dark hover:border-matcha-300 dark:hover:border-matcha-700/60 transition cursor-pointer group flex flex-col justify-between min-h-[160px] shadow-xs"
+                className="card-duo p-5 cursor-pointer hover:border-[#a5e878] dark:hover:border-[#4b8532] transition group flex flex-col justify-between min-h-[175px]"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-1 mb-2">
-                    <h3 className="text-xs font-semibold text-ink-primary-light dark:text-ink-primary-dark group-hover:text-brand dark:group-hover:text-brand-dark transition line-clamp-1">
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <h3 className="font-display font-extrabold text-base text-ink-primary-light dark:text-ink-primary-dark group-hover:text-duo-greenDark dark:group-hover:text-duo-green transition line-clamp-1">
                       {note.title}
                     </h3>
-                    {note.isPinned && <Pin className="w-3.5 h-3.5 text-amber-500 fill-current shrink-0" />}
+                    {note.isPinned && <Pin className="w-4 h-4 text-duo-amber fill-current shrink-0" />}
                   </div>
-                  <p className="text-[11px] text-ink-secondary-light dark:text-ink-secondary-dark line-clamp-4 leading-relaxed font-sans">
+                  <p className="text-xs text-ink-secondary-light dark:text-ink-secondary-dark line-clamp-4 leading-relaxed">
                     {note.content.replace(/[#*`>-]/g, '').trim()}
                   </p>
                 </div>
 
-                <div className="mt-4 pt-2.5 border-t border-border-subtle-light dark:border-border-subtle-dark flex items-center justify-between text-[10px] text-ink-muted-light dark:text-ink-muted-dark">
+                <div className="mt-4 pt-3 border-t border-border-subtle-light dark:border-border-subtle-dark flex items-center justify-between text-[11px]">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {note.tags?.slice(0, 2).map((t) => (
                       <span
                         key={t}
-                        className="px-1.5 py-0.5 rounded bg-matcha-50 dark:bg-matcha-900/30 text-brand dark:text-brand-dark font-mono"
+                        className="px-2 py-0.5 rounded-lg bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green font-mono font-bold"
                       >
                         #{t}
                       </span>
                     ))}
                   </div>
-                  <span className="font-mono">
+                  <span className="font-mono text-ink-muted-light dark:text-ink-muted-dark">
                     {new Date(note.updatedAt || note.createdAt).toLocaleDateString()}
                   </span>
                 </div>
@@ -185,7 +185,10 @@ export default function NotesPage() {
         isOpen={quickAddOpen}
         onClose={() => setQuickAddOpen(false)}
         initialTab="note"
-        onCreated={() => loadNotes()}
+        onCreated={() => {
+          playPopSound();
+          loadNotes();
+        }}
       />
 
       <NoteModal

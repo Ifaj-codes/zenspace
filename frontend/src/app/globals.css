@@ -4,38 +4,67 @@
 
 @layer base {
   :root {
-    --bg-canvas: #f5f7f4;
+    --bg-canvas: #f7fbf5;
     --bg-surface: #ffffff;
-    --border-subtle: #e1e7e0;
-    --text-primary: #131915;
-    --text-secondary: #47564d;
-    --text-muted: #7e9085;
-    --brand-accent: #295435;
+    --border-subtle: #dce8d7;
+    --text-primary: #2b332c;
+    --text-secondary: #5c6b5e;
+    --text-muted: #8a998c;
+    --brand-accent: #58cc02;
   }
 
   .dark {
-    --bg-canvas: #0c100e;
-    --bg-surface: #131916;
-    --border-subtle: #1f2823;
-    --text-primary: #eef3ef;
-    --text-secondary: #93a398;
-    --text-muted: #586b60;
-    --brand-accent: #52a472;
+    --bg-canvas: #111a15;
+    --bg-surface: #18241d;
+    --border-subtle: #2a3d32;
+    --text-primary: #f2f7f2;
+    --text-secondary: #a5b8aa;
+    --text-muted: #6d8274;
+    --brand-accent: #58cc02;
   }
 
   body {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100vh;
   }
 }
 
-/* Quiet, subtle scrollbar */
+/* Tactile 3D Duolingo-inspired chunky buttons & cards */
+@layer components {
+  .btn-duo-green {
+    @apply bg-[#58cc02] hover:bg-[#61df05] text-white font-display font-extrabold tracking-wide
+           border-b-4 border-[#46a302] active:border-b-0 active:translate-y-[3px]
+           rounded-2xl transition-all duration-100 select-none;
+  }
+
+  .btn-duo-blue {
+    @apply bg-[#1cb0f6] hover:bg-[#2cc0ff] text-white font-display font-extrabold tracking-wide
+           border-b-4 border-[#1899d6] active:border-b-0 active:translate-y-[3px]
+           rounded-2xl transition-all duration-100 select-none;
+  }
+
+  .btn-duo-white {
+    @apply bg-white dark:bg-[#1e2d24] hover:bg-[#f2f9ef] dark:hover:bg-[#24362b]
+           text-[#2b332c] dark:text-[#f2f7f2] font-display font-bold
+           border-2 border-[#dce8d7] dark:border-[#2d4236] border-b-4 border-b-[#c3d6bc] dark:border-b-[#223329]
+           active:border-b-2 active:translate-y-[2px]
+           rounded-2xl transition-all duration-100 select-none;
+  }
+
+  .card-duo {
+    @apply bg-white dark:bg-[#18241d] border-2 border-[#dce8d7] dark:border-[#2a3d32]
+           border-b-4 border-b-[#c9dbc2] dark:border-b-[#213128] rounded-2xl;
+  }
+}
+
+/* Friendly smooth scrollbar */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -43,20 +72,16 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd6cb;
+  background: #c7d9c1;
   border-radius: 9999px;
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: #233027;
+  background: #2c4134;
 }
 
-/* Subtle organic outline */
+/* Clean green focus ring */
 *:focus-visible {
-  outline: 1.5px solid #295435;
-  outline-offset: 1px;
-}
-
-.dark *:focus-visible {
-  outline: 1.5px solid #52a472;
+  outline: 2px solid #58cc02;
+  outline-offset: 2px;
 }

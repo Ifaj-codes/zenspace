@@ -2,43 +2,52 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useAuth } from '../context/AuthContext';
-import { api } from '../lib/api';
+import { api, getFocusStats, saveFocusStats } from '../lib/api';
+import { playSuccessChime, playPopSound } from '../lib/sound';
 import Navbar from '../components/Navbar';
+import ZenMascot from '../components/ZenMascot';
+import ActivityRings from '../components/ActivityRings';
+import FocusWaveMap from '../components/FocusWaveMap';
+import FocusTimerWidget from '../components/FocusTimerWidget';
+import FocusCoach from '../components/FocusCoach';
+import CelebrationToast from '../components/CelebrationToast';
 import QuickAddModal from '../components/QuickAddModal';
 import TaskModal from '../components/TaskModal';
 import EventModal from '../components/EventModal';
 import NoteModal from '../components/NoteModal';
 import {
   Check,
-  Plus,
-  ArrowRight,
-  Pin,
   Clock,
   MapPin,
-  Calendar as CalendarIcon,
+  Pin,
+  Sparkles,
+  CalendarDays,
   BookOpen,
-  CheckCircle2,
+  ArrowRight,
+  Zap,
+  Trophy,
 } from 'lucide-react';
-import Link from 'next/link';
 
 export default function DashboardPage() {
   const router = useRouter();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
 
-  const [overview, setOverview] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [events, setEvents] = useState([]);
   const [notes, setNotes] = useState([]);
+  const [focusStats, setFocusStats] = useState(getFocusStats());
   const [loading, setLoading] = useState(true);
-
-  // Time ticker state
-  const [currentTime, setCurrentTime] = useState('');
 
   // Quick task input
   const [quickTitle, setQuickTitle] = useState('');
   const [quickPriority, setQuickPriority] = useState('Medium');
+  const [quickCategory, setQuickCategory] = useState('Work');
   const [filterPriority, setFilterPriority] = useState('All');
+
+  // Celebration Toast
+  const [toast, setToast] = useState({ visible: false, message: '', xp: 20 });
 
   // Modals
   const [quickAddOpen, setQuickAddOpen] = useState(false);
@@ -50,43 +59,39 @@ export default function DashboardPage() {
   const [selectedNote, setSelectedNote] = useState(null);
   const [noteModalOpen, setNoteModalOpen] = useState(false);
 
-  // Update live clock
-  useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      setCurrentTime(
-        now.toLocaleTimeString('en-US', {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: true,
-        })
-      );
-    };
-    updateTime();
-    const interval = setInterval(updateTime, 10000);
-    return () => clearInterval(interval);
-  }, []);
-
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       router.push('/login');
     }
   }, [authLoading, isAuthenticated, router]);
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        setQuickAddInitialTab('task');
+        setQuickAddOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const loadData = useCallback(async () => {
     if (!isAuthenticated) return;
     try {
       setLoading(true);
-      const [oRes, tRes, eRes, nRes] = await Promise.all([
-        api.getDashboardOverview(),
+      const [tRes, eRes, nRes] = await Promise.all([
         api.getTasks(),
         api.getEvents(),
         api.getNotes(),
       ]);
-      if (oRes.success) setOverview(oRes.data);
       if (tRes.success) setTasks(tRes.data);
       if (eRes.success) setEvents(eRes.data);
       if (nRes.success) setNotes(nRes.data);
+      setFocusStats(getFocusStats());
     } catch (e) {
       console.error(e);
     } finally {
@@ -98,79 +103,146 @@ export default function DashboardPage() {
     loadData();
   }, [loadData]);
 
+  const showCelebration = (message, xp = 20) => {
+    setToast({ visible: true, message, xp });
+    setTimeout(() => {
+      setToast((prev) => ({ ...prev, visible: false }));
+    }, 2400);
+  };
+
   const handleToggleTask = async (taskId, e) => {
     if (e) e.stopPropagation();
+    const target = tasks.find((t) => t._id === taskId);
+    if (!target) return;
+    const willComplete = target.status !== 'completed';
+
+    setTasks((prev) =>
+      prev.map((t) =>
+        t._id === taskId ? { ...t, status: willComplete ? 'completed' : 'pending' } : t
+      )
+    );
+
+    if (willComplete) {
+      playSuccessChime();
+      const cheers = ['Ring progress up!', 'Crushed it!', 'Momentum locked!', 'Awesome job!'];
+      const msg = cheers[Math.floor(Math.random() * cheers.length)];
+      showCelebration(msg, target.priority === 'High' ? 30 : 20);
+    } else {
+      playPopSound();
+    }
+
     try {
-      const res = await api.toggleTask(taskId);
-      if (res.success) {
-        setTasks((prev) =>
-          prev.map((t) => (t._id === taskId ? { ...t, status: res.data.status } : t))
-        );
-        api.getDashboardOverview().then((o) => {
-          if (o.success) setOverview(o.data);
-        });
-      }
+      await api.toggleTask(taskId);
     } catch (err) {
       console.error(err);
+      loadData();
     }
   };
 
   const handleCreateQuickTask = async (e) => {
     e.preventDefault();
     if (!quickTitle.trim()) return;
+    const title = quickTitle.trim();
+    const todayISO = new Date().toISOString().split('T')[0];
+
+    playPopSound();
+    setQuickTitle('');
+
     try {
-      const todayISO = new Date().toISOString().split('T')[0];
       const res = await api.createTask({
-        title: quickTitle.trim(),
+        title,
         priority: quickPriority,
         dueDate: todayISO,
-        courseCode: 'CSE 324',
+        courseCode: quickCategory,
       });
       if (res.success) {
         setTasks((prev) => [res.data, ...prev]);
-        setQuickTitle('');
-        api.getDashboardOverview().then((o) => {
-          if (o.success) setOverview(o.data);
-        });
       }
     } catch (err) {
       alert('Error: ' + err.message);
     }
   };
 
+  const handleCompleteFocusSession = (minutes) => {
+    const nextMins = focusStats.focusMinutesToday + minutes;
+    const todayIdx = (new Date().getDay() + 6) % 7;
+    const nextWeekly = focusStats.weeklyMinutes.map((v, i) => (i === todayIdx ? nextMins : v));
+    const updated = saveFocusStats({
+      focusMinutesToday: nextMins,
+      weeklyMinutes: nextWeekly,
+    });
+    setFocusStats(updated);
+    showCelebration(`+${minutes}m Focus Logged!`, minutes * 2);
+  };
+
+  const handleUpdateRingGoals = (goalUpdates) => {
+    const updated = saveFocusStats(goalUpdates);
+    setFocusStats(updated);
+    playPopSound();
+  };
+
+  const handleAddMicroTasks = async (steps) => {
+    const todayISO = new Date().toISOString().split('T')[0];
+    playPopSound();
+    for (let i = steps.length - 1; i >= 0; i--) {
+      const res = await api.createTask({
+        title: steps[i],
+        priority: i === 0 ? 'High' : 'Medium',
+        dueDate: todayISO,
+        courseCode: 'Focus',
+      });
+      if (res.success) {
+        setTasks((prev) => [res.data, ...prev]);
+      }
+    }
+    showCelebration('Tiny steps added!', 15);
+  };
+
   if (authLoading || (!isAuthenticated && loading)) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas-light dark:bg-canvas-dark">
-        <div className="flex items-center gap-2 text-brand dark:text-brand-dark">
-          <span className="w-2 h-2 rounded-full bg-brand animate-ping" />
-          <p className="text-sm font-serif italic text-ink-secondary-light dark:text-ink-secondary-dark">
-            Entering ZenSpace...
-          </p>
-        </div>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-canvas-light dark:bg-canvas-dark gap-3">
+        <ZenMascot size={72} className="animate-wiggle" />
+        <p className="font-display font-extrabold text-base text-duo-greenDark dark:text-duo-green">
+          Opening your ZenSpace...
+        </p>
       </div>
     );
   }
 
   const todayStr = new Date().toISOString().split('T')[0];
-
-  // Group tasks
   const pendingTasks = tasks.filter((t) => {
     if (t.status === 'completed') return false;
     if (filterPriority !== 'All') return t.priority === filterPriority;
     return true;
   });
-
   const completedTasks = tasks.filter((t) => t.status === 'completed');
   const totalTasks = tasks.length;
-  const completionPercent = totalTasks > 0 ? Math.round((completedTasks.length / totalTasks) * 100) : 0;
+  const xpEarned =
+    completedTasks.reduce((sum, t) => sum + (t.priority === 'High' ? 30 : 20), 0) +
+    focusStats.focusMinutesToday;
+  const goalXp = Math.max(120, totalTasks * 25 + focusStats.dailyFocusGoal);
+  const progressPercent = Math.min(100, Math.round((xpEarned / goalXp) * 100));
 
-  // Filter events: today and upcoming this week
   const todayEvents = events.filter((e) => e.date === todayStr);
-  const upcomingEvents = events.filter((e) => e.date > todayStr).slice(0, 4);
+  const upcomingEvents = events.filter((e) => e.date > todayStr).slice(0, 3);
+  const allDone = totalTasks > 0 && tasks.every((t) => t.status === 'completed');
+
+  const firstName = (user?.name || 'there').split(' ')[0];
+
+  const priorityStyle = (p) => {
+    if (p === 'High') {
+      return 'bg-duo-coralTint dark:bg-rose-950/50 text-duo-coral border-[#ffc5c5] dark:border-rose-800/60';
+    }
+    if (p === 'Medium') {
+      return 'bg-duo-amberTint dark:bg-amber-950/40 text-duo-amberDark dark:text-amber-300 border-[#ffe0a6] dark:border-amber-800/50';
+    }
+    return 'bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green border-[#bce99c] dark:border-[#345c22]';
+  };
 
   return (
-    <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark text-ink-primary-light dark:text-ink-primary-dark flex flex-col transition-colors">
+    <div className="min-h-screen flex flex-col md:flex-row bg-canvas-light dark:bg-canvas-dark text-ink-primary-light dark:text-ink-primary-dark transition-colors">
       <Navbar
+        streakCount={Math.max(1, focusStats.weeklyMinutes.filter((m) => m >= 20).length)}
         onOpenQuickAdd={() => {
           setQuickAddInitialTab('task');
           setQuickAddOpen(true);
@@ -178,72 +250,302 @@ export default function DashboardPage() {
         onDataRefresh={loadData}
       />
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-10">
-        {/* Subtle Zen Editorial Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border-subtle-light dark:border-border-subtle-dark pb-6">
-          <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-mono bg-matcha-100/80 dark:bg-matcha-900/40 text-brand dark:text-brand-dark border border-matcha-200/60 dark:border-matcha-800/40">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                {currentTime || '10:00 AM'} · Cumilla, BD
-              </span>
-              <span className="text-xs text-ink-muted-light dark:text-ink-muted-dark font-mono">
-                BAIUST CSE 324
-              </span>
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl font-serif font-medium tracking-tight text-ink-primary-light dark:text-ink-primary-dark">
-              {new Date().toLocaleDateString('en-US', {
-                weekday: 'long',
-                month: 'long',
-                day: 'numeric',
-              })}
-            </h1>
-            <p className="text-xs sm:text-sm text-ink-secondary-light dark:text-ink-secondary-dark mt-1">
-              Welcome back, {user?.name || 'Ifag'}. You have {pendingTasks.length} tasks needing attention today.
-            </p>
-          </div>
-
-          {/* Quiet Progress Bar */}
-          <div className="sm:text-right shrink-0">
-            <div className="flex items-center justify-between sm:justify-end gap-3 text-xs mb-1.5">
-              <span className="text-ink-muted-light dark:text-ink-muted-dark">Focus Completion</span>
-              <span className="font-mono font-medium text-brand dark:text-brand-dark">
-                {completedTasks.length}/{totalTasks} ({completionPercent}%)
-              </span>
-            </div>
-            <div className="w-full sm:w-44 h-1.5 bg-surface-muted-light dark:bg-surface-muted-dark rounded-full overflow-hidden">
-              <div
-                className="h-full bg-brand dark:bg-brand-dark rounded-full transition-all duration-500 ease-out"
-                style={{ width: `${completionPercent}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* 2-Column Focus Layout */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10">
-          {/* LEFT COLUMN: Schedule & Calendar Timetable (5 cols) */}
-          <div className="md:col-span-5 space-y-7">
-            {/* Today's Schedule */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-7 py-6 sm:py-8 pb-24 md:pb-12 space-y-6">
+        {/* HERO BANNER: Mascot + Daily XP */}
+        <section className="card-duo p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5 bg-gradient-to-br from-white to-[#f2faee] dark:from-[#18241d] dark:to-[#142019]">
+          <div className="flex items-center gap-4">
+            <ZenMascot mood={allDone ? 'celebrate' : 'happy'} size={66} className="shrink-0 animate-wiggle" />
             <div>
-              <div className="flex items-center justify-between mb-3.5">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary-light dark:text-ink-secondary-dark flex items-center gap-1.5">
-                  <CalendarIcon className="w-3.5 h-3.5 text-brand dark:text-brand-dark" />
-                  Today's Schedule
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green text-xs font-display font-extrabold mb-1">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>
+                  {new Date().toLocaleDateString('en-US', {
+                    weekday: 'long',
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </span>
+              </div>
+              <h1 className="font-display font-black text-2xl sm:text-3xl tracking-tight text-ink-primary-light dark:text-ink-primary-dark">
+                {allDone ? `Rings closed, ${firstName}!` : `Hey ${firstName}, keep your momentum!`}
+              </h1>
+              <p className="text-xs sm:text-sm text-ink-secondary-light dark:text-ink-secondary-dark mt-0.5 font-medium">
+                {pendingTasks.length === 0
+                  ? 'All tasks finished today. Start a reading sprint or relax.'
+                  : `${pendingTasks.length} task${pendingTasks.length > 1 ? 's' : ''} left • ${focusStats.focusMinutesToday}m focused today`}
+              </p>
+            </div>
+          </div>
+
+          <div className="w-full lg:w-72 bg-surface-muted-light dark:bg-surface-muted-dark p-3.5 rounded-2xl border-2 border-border-subtle-light dark:border-border-subtle-dark shrink-0">
+            <div className="flex items-center justify-between text-xs font-display font-extrabold mb-2">
+              <span className="flex items-center gap-1.5 text-ink-primary-light dark:text-ink-primary-dark">
+                <Trophy className="w-4 h-4 text-duo-gold fill-current" />
+                Daily XP
+              </span>
+              <span className="text-duo-greenDark dark:text-duo-green font-mono">
+                {xpEarned} / {goalXp} XP
+              </span>
+            </div>
+
+            <div className="w-full h-4 bg-[#dfe9db] dark:bg-[#27382e] rounded-full overflow-hidden p-0.5">
+              <div
+                className="h-full bg-duo-green rounded-full transition-all duration-500 ease-out relative"
+                style={{ width: `${Math.max(progressPercent, 8)}%` }}
+              >
+                <div className="absolute top-0.5 left-2 right-2 h-1 bg-white/35 rounded-full" />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between mt-2 text-[11px] font-bold text-ink-muted-light dark:text-ink-muted-dark">
+              <span>{completedTasks.length} tasks • {focusStats.focusMinutesToday}m focus</span>
+              <span>{progressPercent}%</span>
+            </div>
+          </div>
+        </section>
+
+        {/* FITNESS-WATCH TELEMETRY ROW: Activity Rings + Live Sprint Timer + Energy Wave & Mapping */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-4 space-y-5">
+            <ActivityRings
+              tasksCompleted={completedTasks.length}
+              taskGoal={focusStats.dailyTaskGoal}
+              focusMinutes={focusStats.focusMinutesToday}
+              focusGoal={focusStats.dailyFocusGoal}
+              notesCount={notes.length}
+              notesGoal={focusStats.dailyNotesGoal}
+              onUpdateGoals={handleUpdateRingGoals}
+            />
+            <FocusTimerWidget
+              tasks={tasks}
+              onCompleteSession={handleCompleteFocusSession}
+            />
+          </div>
+
+          <div className="lg:col-span-4">
+            <FocusWaveMap
+              tasks={tasks}
+              weeklyMinutes={focusStats.weeklyMinutes}
+              focusMinutesToday={focusStats.focusMinutesToday}
+            />
+          </div>
+
+          <div className="lg:col-span-4">
+            <FocusCoach
+              userName={firstName}
+              tasks={tasks}
+              events={events}
+              focusMinutes={focusStats.focusMinutesToday}
+              focusGoal={focusStats.dailyFocusGoal}
+              onAddMicroTasks={handleAddMicroTasks}
+            />
+          </div>
+        </section>
+
+        {/* INSTANT QUICK ADD BAR */}
+        <section>
+          <form
+            onSubmit={handleCreateQuickTask}
+            className="card-duo p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+          >
+            <input
+              type="text"
+              placeholder="Add a task for today... (Press Enter to save)"
+              value={quickTitle}
+              onChange={(e) => setQuickTitle(e.target.value)}
+              className="flex-1 px-3.5 py-2.5 text-sm font-medium rounded-xl bg-surface-muted-light/70 dark:bg-surface-muted-dark border-2 border-transparent focus:border-duo-green outline-none transition text-ink-primary-light dark:text-ink-primary-dark placeholder:text-ink-muted-light"
+            />
+
+            <div className="flex items-center gap-2">
+              <select
+                value={quickCategory}
+                onChange={(e) => setQuickCategory(e.target.value)}
+                className="px-3 py-2.5 text-xs font-display font-bold rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark border-2 border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark"
+              >
+                <option value="Work">Work</option>
+                <option value="Study">Study</option>
+                <option value="Project">Project</option>
+                <option value="Health">Health</option>
+                <option value="Personal">Personal</option>
+              </select>
+
+              <select
+                value={quickPriority}
+                onChange={(e) => setQuickPriority(e.target.value)}
+                className="px-3 py-2.5 text-xs font-display font-bold rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark border-2 border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark"
+              >
+                <option value="High">🔥 High</option>
+                <option value="Medium">⚡ Medium</option>
+                <option value="Low">🌿 Low</option>
+              </select>
+
+              <button
+                type="submit"
+                disabled={!quickTitle.trim()}
+                className="btn-duo-green px-5 py-2.5 text-xs uppercase disabled:opacity-40"
+              >
+                Add
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* TASKS + SCHEDULE */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
+          {/* TASKS (7 cols) */}
+          <section className="lg:col-span-7 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display font-black text-lg text-ink-primary-light dark:text-ink-primary-dark flex items-center gap-2">
+                <span>Today's Tasks</span>
+                <span className="px-2 py-0.5 rounded-full text-xs bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green font-mono">
+                  {pendingTasks.length}
+                </span>
+              </h2>
+
+              <div className="flex items-center gap-1 bg-surface-muted-light dark:bg-surface-muted-dark p-1 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark">
+                {['All', 'High', 'Medium', 'Low'].map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => setFilterPriority(p)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-display font-bold transition ${
+                      filterPriority === p
+                        ? 'bg-white dark:bg-surface-dark text-duo-greenDark dark:text-duo-green shadow-xs'
+                        : 'text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-primary-light'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {pendingTasks.length === 0 ? (
+              <div className="card-duo p-8 text-center space-y-2">
+                <ZenMascot mood="celebrate" size={56} className="mx-auto" />
+                <p className="font-display font-extrabold text-base text-ink-primary-light dark:text-ink-primary-dark">
+                  Nothing pending here!
+                </p>
+                <p className="text-xs text-ink-secondary-light dark:text-ink-secondary-dark">
+                  Add a new task above or use Zen Coach to plan your next sprint.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {pendingTasks.map((task) => (
+                  <div
+                    key={task._id}
+                    onClick={() => {
+                      setSelectedTask(task);
+                      setTaskModalOpen(true);
+                    }}
+                    className="card-duo p-4 flex items-start gap-3.5 cursor-pointer hover:border-[#a5e878] dark:hover:border-[#4b8532] transition group"
+                  >
+                    <button
+                      onClick={(e) => handleToggleTask(task._id, e)}
+                      title="Complete (+XP)"
+                      className="mt-0.5 w-7 h-7 rounded-xl border-2 border-[#b5ceb0] dark:border-[#3e5c4a] border-b-4 bg-canvas-light dark:bg-canvas-dark hover:border-duo-green hover:bg-duo-greenTint dark:hover:bg-duo-greenTintDark flex items-center justify-center transition active:translate-y-[2px] active:border-b-2 shrink-0"
+                    >
+                      <Check className="w-4 h-4 text-transparent group-hover:text-duo-green transition stroke-[3]" />
+                    </button>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-display font-extrabold text-[15px] text-ink-primary-light dark:text-ink-primary-dark group-hover:text-duo-greenDark dark:group-hover:text-duo-green transition leading-snug">
+                          {task.title}
+                        </h3>
+                        <span
+                          className={`text-[11px] font-display font-extrabold px-2.5 py-0.5 rounded-full border shrink-0 ${priorityStyle(
+                            task.priority
+                          )}`}
+                        >
+                          {task.priority}
+                        </span>
+                      </div>
+
+                      {task.description && (
+                        <p className="text-xs text-ink-secondary-light dark:text-ink-secondary-dark line-clamp-1 mt-1">
+                          {task.description}
+                        </p>
+                      )}
+
+                      <div className="flex items-center flex-wrap gap-2 mt-2.5 text-[11px] font-bold">
+                        <span className="px-2 py-0.5 rounded-lg bg-duo-blueTint dark:bg-[#172e3a] text-duo-blueDark dark:text-duo-blue font-display">
+                          {task.courseCode || 'General'}
+                        </span>
+                        <span className="text-ink-muted-light dark:text-ink-muted-dark font-mono">
+                          Due {task.dueDate}
+                        </span>
+                        <span className="ml-auto text-duo-amber font-display font-extrabold flex items-center gap-0.5">
+                          <Zap className="w-3 h-3 fill-current" />+{task.priority === 'High' ? 30 : 20} XP
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {completedTasks.length > 0 && (
+              <div className="pt-2">
+                <p className="text-xs font-display font-extrabold uppercase tracking-wider text-ink-muted-light dark:text-ink-muted-dark mb-2">
+                  Completed ({completedTasks.length})
+                </p>
+                <div className="space-y-2">
+                  {completedTasks.slice(0, 4).map((task) => (
+                    <div
+                      key={task._id}
+                      onClick={() => {
+                        setSelectedTask(task);
+                        setTaskModalOpen(true);
+                      }}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-surface-muted-light/70 dark:bg-surface-muted-dark/70 border border-border-subtle-light dark:border-border-subtle-dark cursor-pointer hover:opacity-90"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <button
+                          onClick={(e) => handleToggleTask(task._id, e)}
+                          className="w-5 h-5 rounded-lg bg-duo-green text-white flex items-center justify-center shrink-0"
+                        >
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        </button>
+                        <span className="text-xs font-semibold line-through text-ink-muted-light dark:text-ink-muted-dark truncate">
+                          {task.title}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-mono font-bold text-duo-greenDark dark:text-duo-green shrink-0">
+                        Done
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* SCHEDULE (5 cols) */}
+          <section className="lg:col-span-5 space-y-6">
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="font-display font-black text-lg text-ink-primary-light dark:text-ink-primary-dark flex items-center gap-2">
+                  <CalendarDays className="w-5 h-5 text-duo-blue" />
+                  <span>Today's Schedule</span>
                 </h2>
                 <Link
                   href="/calendar"
-                  className="text-xs font-medium text-brand dark:text-brand-dark hover:underline transition"
+                  className="text-xs font-display font-extrabold text-duo-blueDark dark:text-duo-blue hover:underline flex items-center gap-1"
                 >
-                  Full Timetable →
+                  <span>Full Calendar</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
 
               {todayEvents.length === 0 ? (
-                <div className="py-7 px-4 rounded-xl bg-surface-muted-light/60 dark:bg-surface-muted-dark/60 border border-border-subtle-light dark:border-border-subtle-dark text-xs text-ink-muted-light dark:text-ink-muted-dark text-center">
-                  <p className="font-serif italic text-sm mb-1 text-ink-secondary-light dark:text-ink-secondary-dark">Quiet Day</p>
-                  No scheduled classes or laboratory sessions for today.
+                <div className="card-duo p-6 text-center space-y-1.5">
+                  <p className="font-display font-extrabold text-sm text-ink-primary-light dark:text-ink-primary-dark">
+                    Open schedule today!
+                  </p>
+                  <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
+                    Use a Focus Sprint or add an event on your calendar.
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -254,23 +556,23 @@ export default function DashboardPage() {
                         setSelectedEvent(evt);
                         setEventModalOpen(true);
                       }}
-                      className="p-3.5 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark bg-surface-light dark:bg-surface-dark hover:border-matcha-300 dark:hover:border-matcha-700/60 transition cursor-pointer shadow-xs border-l-4 border-l-brand dark:border-l-brand-dark group"
+                      className="card-duo p-4 border-l-[6px] border-l-duo-blue cursor-pointer hover:border-duo-blue transition"
                     >
-                      <div className="flex items-center justify-between text-xs text-ink-muted-light dark:text-ink-muted-dark font-mono mb-1">
-                        <span className="flex items-center gap-1 text-ink-secondary-light dark:text-ink-secondary-dark font-medium">
-                          <Clock className="w-3 h-3 text-brand dark:text-brand-dark" />
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-duo-blueDark dark:text-duo-blue">
+                          <Clock className="w-3.5 h-3.5" />
                           {evt.startTime} – {evt.endTime}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded text-[10px] bg-matcha-50 dark:bg-matcha-900/30 text-brand dark:text-brand-dark">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-display font-extrabold bg-duo-blueTint dark:bg-[#172e3a] text-duo-blueDark dark:text-duo-blue">
                           {evt.category}
                         </span>
                       </div>
-                      <h3 className="text-sm font-medium text-ink-primary-light dark:text-ink-primary-dark group-hover:text-brand dark:group-hover:text-brand-dark transition">
+                      <h3 className="font-display font-extrabold text-sm text-ink-primary-light dark:text-ink-primary-dark">
                         {evt.title}
                       </h3>
                       {evt.location && (
-                        <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark mt-1.5 flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-matcha-600 dark:text-matcha-400" />
+                        <p className="text-xs text-ink-secondary-light dark:text-ink-secondary-dark mt-1.5 flex items-center gap-1 font-medium">
+                          <MapPin className="w-3.5 h-3.5 text-duo-teal shrink-0" />
                           {evt.location}
                         </p>
                       )}
@@ -280,13 +582,12 @@ export default function DashboardPage() {
               )}
             </div>
 
-            {/* Upcoming This Week */}
             {upcomingEvents.length > 0 && (
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary-light dark:text-ink-secondary-dark mb-3">
-                  Upcoming This Week
-                </h2>
-                <div className="divide-y divide-border-subtle-light dark:divide-border-subtle-dark border-t border-border-subtle-light dark:border-border-subtle-dark">
+                <h3 className="font-display font-extrabold text-sm uppercase tracking-wide text-ink-secondary-light dark:text-ink-secondary-dark mb-3">
+                  Coming Up
+                </h3>
+                <div className="card-duo divide-y-2 divide-border-subtle-light dark:divide-border-subtle-dark overflow-hidden">
                   {upcomingEvents.map((evt) => (
                     <div
                       key={evt._id}
@@ -294,17 +595,17 @@ export default function DashboardPage() {
                         setSelectedEvent(evt);
                         setEventModalOpen(true);
                       }}
-                      className="py-3 flex items-baseline justify-between cursor-pointer group hover:bg-surface-muted-light/40 dark:hover:bg-surface-muted-dark/40 px-2 rounded-md transition"
+                      className="p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-surface-muted-light/60 dark:hover:bg-surface-muted-dark/60 transition"
                     >
-                      <div className="pr-3">
-                        <p className="text-xs font-medium text-ink-primary-light dark:text-ink-primary-dark group-hover:text-brand dark:group-hover:text-brand-dark transition">
+                      <div className="min-w-0">
+                        <p className="font-display font-bold text-xs text-ink-primary-light dark:text-ink-primary-dark truncate">
                           {evt.title}
                         </p>
-                        <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark mt-0.5">
+                        <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark truncate mt-0.5">
                           {evt.location || evt.category}
                         </p>
                       </div>
-                      <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-muted-light dark:bg-surface-muted-dark text-ink-secondary-light dark:text-ink-secondary-dark shrink-0">
+                      <span className="px-2.5 py-1 rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark font-mono text-[11px] font-bold text-ink-secondary-light dark:text-ink-secondary-dark shrink-0">
                         {new Date(evt.date + 'T00:00:00').toLocaleDateString('en-US', {
                           month: 'short',
                           day: 'numeric',
@@ -315,167 +616,22 @@ export default function DashboardPage() {
                 </div>
               </div>
             )}
-          </div>
-
-          {/* RIGHT COLUMN: Tasks (7 cols) */}
-          <div className="md:col-span-7 space-y-6">
-            {/* Task Controls & Filter */}
-            <div className="flex items-center justify-between pb-3 border-b border-border-subtle-light dark:border-border-subtle-dark">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary-light dark:text-ink-secondary-dark flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-brand dark:text-brand-dark" />
-                Focus Tasks ({pendingTasks.length})
-              </h2>
-
-              <div className="flex items-center gap-1 text-xs">
-                {['All', 'High', 'Medium', 'Low'].map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => setFilterPriority(p)}
-                    className={`px-2.5 py-0.5 rounded-md transition text-xs ${
-                      filterPriority === p
-                        ? 'bg-matcha-100 dark:bg-matcha-900/40 text-brand dark:text-brand-dark font-medium shadow-xs'
-                        : 'text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-primary-light dark:hover:text-ink-primary-dark'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Inline Quick Add Bar */}
-            <form onSubmit={handleCreateQuickTask} className="flex items-center gap-2">
-              <input
-                type="text"
-                placeholder="Capture a task... (press Enter to save)"
-                value={quickTitle}
-                onChange={(e) => setQuickTitle(e.target.value)}
-                className="flex-1 px-3.5 py-2 text-xs rounded-lg bg-surface-light dark:bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark focus:border-brand dark:focus:border-brand-dark outline-none transition text-ink-primary-light dark:text-ink-primary-dark placeholder:text-ink-muted-light dark:placeholder:text-ink-muted-dark shadow-xs"
-              />
-              <select
-                value={quickPriority}
-                onChange={(e) => setQuickPriority(e.target.value)}
-                className="px-2.5 py-2 text-xs rounded-lg bg-surface-light dark:bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark shadow-xs"
-              >
-                <option value="High">High</option>
-                <option value="Medium">Medium</option>
-                <option value="Low">Low</option>
-              </select>
-              <button
-                type="submit"
-                disabled={!quickTitle.trim()}
-                className="px-3.5 py-2 text-xs font-medium rounded-lg bg-brand hover:bg-brand-light dark:bg-brand-dark dark:hover:bg-brand-dark/90 text-white dark:text-ink-primary-light hover:opacity-90 disabled:opacity-30 transition shadow-xs"
-              >
-                Add
-              </button>
-            </form>
-
-            {/* Pending Task List */}
-            <div className="divide-y divide-border-subtle-light dark:divide-border-subtle-dark">
-              {pendingTasks.length === 0 ? (
-                <div className="py-10 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark rounded-xl bg-surface-muted-light/40 dark:bg-surface-muted-dark/40 border border-border-subtle-light dark:border-border-subtle-dark">
-                  <p className="font-serif italic text-base text-ink-secondary-light dark:text-ink-secondary-dark mb-1">
-                    Everything complete.
-                  </p>
-                  No tasks pending under current filter. Enjoy the calm.
-                </div>
-              ) : (
-                pendingTasks.map((task) => (
-                  <div
-                    key={task._id}
-                    onClick={() => {
-                      setSelectedTask(task);
-                      setTaskModalOpen(true);
-                    }}
-                    className="py-3.5 px-2 -mx-2 rounded-lg flex items-start justify-between gap-3 group cursor-pointer hover:bg-surface-muted-light/40 dark:hover:bg-surface-muted-dark/40 transition"
-                  >
-                    <div className="flex items-start gap-3 flex-1 min-w-0">
-                      {/* Tactile round toggle button */}
-                      <button
-                        onClick={(e) => handleToggleTask(task._id, e)}
-                        title="Mark complete"
-                        className="mt-0.5 w-4 h-4 rounded-full border border-matcha-400 dark:border-matcha-600 flex items-center justify-center hover:bg-matcha-100 dark:hover:bg-matcha-900/50 hover:border-brand transition shrink-0 group-hover:scale-105"
-                      >
-                        {task.status === 'completed' && <Check className="w-2.5 h-2.5 text-brand dark:text-brand-dark" />}
-                      </button>
-
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium text-ink-primary-light dark:text-ink-primary-dark group-hover:text-brand dark:group-hover:text-brand-dark transition">
-                          {task.title}
-                        </p>
-                        {task.description && (
-                          <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark line-clamp-1 mt-0.5 leading-relaxed">
-                            {task.description}
-                          </p>
-                        )}
-                        <div className="flex items-center gap-2 mt-1.5 text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                          <span className="font-mono text-ink-secondary-light dark:text-ink-secondary-dark">
-                            Due {task.dueDate}
-                          </span>
-                          <span>•</span>
-                          <span className="px-1.5 py-0.2 rounded bg-surface-muted-light dark:bg-surface-muted-dark text-[10px] font-mono">
-                            {task.courseCode || 'General'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="shrink-0 flex items-center gap-2">
-                      <span
-                        className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
-                          task.priority === 'High'
-                            ? 'text-rose-700 bg-rose-50 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200/50 dark:border-rose-800/40'
-                            : task.priority === 'Medium'
-                            ? 'text-amber-800 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/50 dark:border-amber-800/40'
-                            : 'text-matcha-800 bg-matcha-50 dark:bg-matcha-900/30 dark:text-matcha-300 border border-matcha-200/60 dark:border-matcha-800/40'
-                        }`}
-                      >
-                        {task.priority}
-                      </span>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            {/* Completed section */}
-            {completedTasks.length > 0 && (
-              <div className="pt-4 border-t border-border-subtle-light dark:border-border-subtle-dark">
-                <span className="text-xs text-ink-muted-light dark:text-ink-muted-dark block mb-2 font-mono">
-                  Completed ({completedTasks.length})
-                </span>
-                <div className="space-y-1.5">
-                  {completedTasks.slice(0, 3).map((task) => (
-                    <div
-                      key={task._id}
-                      onClick={() => {
-                        setSelectedTask(task);
-                        setTaskModalOpen(true);
-                      }}
-                      className="flex items-center justify-between text-xs text-ink-muted-light dark:text-ink-muted-dark py-1 cursor-pointer line-through hover:opacity-75"
-                    >
-                      <span className="truncate">{task.title}</span>
-                      <span className="text-[10px] shrink-0 font-mono">{task.dueDate}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          </section>
         </div>
 
-        {/* Notebook Preview Row */}
-        <div className="border-t border-border-subtle-light dark:border-border-subtle-dark pt-8">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary-light dark:text-ink-secondary-dark flex items-center gap-1.5">
-              <BookOpen className="w-3.5 h-3.5 text-brand dark:text-brand-dark" />
-              Academic Notebook
+        {/* PINNED NOTES */}
+        <section className="pt-2">
+          <div className="flex items-center justify-between mb-3.5">
+            <h2 className="font-display font-black text-lg text-ink-primary-light dark:text-ink-primary-dark flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-duo-teal" />
+              <span>Pinned Notes</span>
             </h2>
             <Link
               href="/notes"
-              className="text-xs font-medium text-brand dark:text-brand-dark hover:underline transition"
+              className="text-xs font-display font-extrabold text-duo-greenDark dark:text-duo-green hover:underline flex items-center gap-1"
             >
-              All Notes ({notes.length}) →
+              <span>All Notes ({notes.length})</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
@@ -487,47 +643,44 @@ export default function DashboardPage() {
                   setSelectedNote(note);
                   setNoteModalOpen(true);
                 }}
-                className="p-4 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark bg-surface-light dark:bg-surface-dark hover:border-matcha-300 dark:hover:border-matcha-700/60 transition cursor-pointer group flex flex-col justify-between shadow-xs"
+                className="card-duo p-4 cursor-pointer hover:border-[#a5e878] dark:hover:border-[#4b8532] transition flex flex-col justify-between min-h-[135px] group"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-1 mb-1.5">
-                    <h3 className="text-xs font-medium text-ink-primary-light dark:text-ink-primary-dark group-hover:text-brand dark:group-hover:text-brand-dark line-clamp-1 transition">
+                  <div className="flex items-start justify-between gap-2 mb-1.5">
+                    <h3 className="font-display font-extrabold text-sm text-ink-primary-light dark:text-ink-primary-dark group-hover:text-duo-greenDark dark:group-hover:text-duo-green line-clamp-1 transition">
                       {note.title}
                     </h3>
-                    {note.isPinned && <Pin className="w-3 h-3 text-amber-500 fill-current shrink-0" />}
+                    {note.isPinned && <Pin className="w-3.5 h-3.5 text-duo-amber fill-current shrink-0" />}
                   </div>
-                  <p className="text-[11px] text-ink-secondary-light dark:text-ink-secondary-dark line-clamp-3 leading-relaxed">
+                  <p className="text-xs text-ink-secondary-light dark:text-ink-secondary-dark line-clamp-3 leading-relaxed">
                     {note.content.replace(/[#*`>-]/g, '').trim()}
                   </p>
                 </div>
 
-                <div className="mt-4 pt-2.5 border-t border-border-subtle-light dark:border-border-subtle-dark flex items-center justify-between text-[10px] text-ink-muted-light dark:text-ink-muted-dark">
-                  <span className="px-1.5 py-0.5 rounded bg-matcha-50 dark:bg-matcha-900/30 text-brand dark:text-brand-dark font-mono">
-                    {note.tags?.[0] ? `#${note.tags[0]}` : '#general'}
+                <div className="mt-3 pt-2.5 border-t border-border-subtle-light dark:border-border-subtle-dark flex items-center justify-between text-[11px]">
+                  <span className="px-2 py-0.5 rounded-lg bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green font-mono font-bold">
+                    {note.tags?.[0] ? `#${note.tags[0]}` : '#note'}
                   </span>
-                  <span>{new Date(note.updatedAt || note.createdAt).toLocaleDateString()}</span>
+                  <span className="font-mono text-ink-muted-light dark:text-ink-muted-dark">
+                    {new Date(note.updatedAt || note.createdAt).toLocaleDateString()}
+                  </span>
                 </div>
               </div>
             ))}
           </div>
-        </div>
-
-        {/* Quiet Academic Attribution Footer */}
-        <footer className="pt-8 pb-12 border-t border-border-subtle-light dark:border-border-subtle-dark text-center text-xs text-ink-muted-light dark:text-ink-muted-dark space-y-1">
-          <p className="font-serif italic">
-            ZenSpace — Unified Minimalist Productivity Platform
-          </p>
-          <p className="font-mono text-[11px]">
-            CSE 324 Web Technologies Sessional · BAIUST, Cumilla · Student: Nesar Uddin Ifag (1119004) · Instructor: Yeakob Ali
-          </p>
-        </footer>
+        </section>
       </main>
+
+      <CelebrationToast visible={toast.visible} message={toast.message} xp={toast.xp} />
 
       <QuickAddModal
         isOpen={quickAddOpen}
         onClose={() => setQuickAddOpen(false)}
         initialTab={quickAddInitialTab}
-        onCreated={() => loadData()}
+        onCreated={() => {
+          playPopSound();
+          loadData();
+        }}
       />
 
       <TaskModal

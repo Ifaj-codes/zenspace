@@ -10,6 +10,7 @@ const AuthContext = createContext({
   login: async () => {},
   loginDemo: async () => {},
   register: async () => {},
+  updateProfile: () => {},
   logout: () => {},
 });
 
@@ -18,30 +19,27 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Initialize auth state
   useEffect(() => {
     const initAuth = async () => {
       const storedToken = localStorage.getItem('zenspace_token');
       if (storedToken) {
         setToken(storedToken);
         setAuthToken(storedToken);
+        const cachedUser = localStorage.getItem('zenspace_user');
+        if (cachedUser) {
+          try {
+            setUser(JSON.parse(cachedUser));
+          } catch {
+            // ignore
+          }
+        }
         try {
           const res = await api.getMe();
           if (res.success && res.data) {
-            setUser(res.data);
-          } else {
-            logout();
+            setUser((prev) => ({ ...res.data, ...(prev || {}) }));
           }
-        } catch (err) {
-          console.warn('Session expired or backend not ready, falling back to cached profile if available:', err.message);
-          const cachedUser = localStorage.getItem('zenspace_user');
-          if (cachedUser) {
-            try {
-              setUser(JSON.parse(cachedUser));
-            } catch (e) {
-              logout();
-            }
-          }
+        } catch {
+          // Keep cached user seamlessly on serverless cold-start
         }
       }
       setLoading(false);
@@ -71,7 +69,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const loginDemo = async () => {
-    return await login('student@baiust.edu.bd', 'password123');
+    return await login('demo@zenspace.app', 'password123');
   };
 
   const register = async (userData) => {
@@ -94,11 +92,23 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateProfile = (updates) => {
+    setUser((prev) => {
+      const next = { ...(prev || {}), ...updates };
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('zenspace_user', JSON.stringify(next));
+      }
+      return next;
+    });
+  };
+
   const logout = () => {
     setUser(null);
     setToken(null);
     setAuthToken(null);
-    localStorage.removeItem('zenspace_user');
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('zenspace_user');
+    }
   };
 
   return (
@@ -107,11 +117,12 @@ export const AuthProvider = ({ children }) => {
         user,
         token,
         loading,
-        isAuthenticated: !!user,
         login,
         loginDemo,
         register,
+        updateProfile,
         logout,
+        isAuthenticated: Boolean(token),
       }}
     >
       {children}

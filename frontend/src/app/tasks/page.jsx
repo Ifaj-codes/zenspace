@@ -4,16 +4,18 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
+import { playSuccessChime, playPopSound } from '../../lib/sound';
 import Navbar from '../../components/Navbar';
+import ZenMascot from '../../components/ZenMascot';
+import CelebrationToast from '../../components/CelebrationToast';
 import QuickAddModal from '../../components/QuickAddModal';
 import TaskModal from '../../components/TaskModal';
 import {
   Check,
   Plus,
   Search,
-  CheckCircle2,
-  Calendar,
-  Sparkles,
+  CheckSquare,
+  Zap,
 } from 'lucide-react';
 
 export default function TasksPage() {
@@ -26,9 +28,10 @@ export default function TasksPage() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
 
-  // Quick inline add
   const [quickTitle, setQuickTitle] = useState('');
+  const [quickCategory, setQuickCategory] = useState('Work');
   const [quickPriority, setQuickPriority] = useState('High');
+  const [toast, setToast] = useState({ visible: false, message: '', xp: 20 });
 
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
@@ -65,32 +68,53 @@ export default function TasksPage() {
 
   const handleToggleTask = async (taskId, e) => {
     e.stopPropagation();
+    const target = tasks.find((t) => t._id === taskId);
+    const willComplete = target?.status !== 'completed';
+
+    setTasks((prev) =>
+      prev.map((t) =>
+        t._id === taskId ? { ...t, status: willComplete ? 'completed' : 'pending' } : t
+      )
+    );
+
+    if (willComplete) {
+      playSuccessChime();
+      setToast({
+        visible: true,
+        message: 'Task done!',
+        xp: target?.priority === 'High' ? 30 : 20,
+      });
+      setTimeout(() => setToast((p) => ({ ...p, visible: false })), 2200);
+    } else {
+      playPopSound();
+    }
+
     try {
-      const res = await api.toggleTask(taskId);
-      if (res.success) {
-        setTasks((prev) =>
-          prev.map((t) => (t._id === taskId ? { ...t, status: res.data.status } : t))
-        );
-      }
+      await api.toggleTask(taskId);
     } catch (err) {
       console.error(err);
+      loadTasks();
     }
   };
 
   const handleQuickAdd = async (e) => {
     e.preventDefault();
     if (!quickTitle.trim()) return;
+    const title = quickTitle.trim();
+    const todayISO = new Date().toISOString().split('T')[0];
+
+    playPopSound();
+    setQuickTitle('');
+
     try {
-      const todayISO = new Date().toISOString().split('T')[0];
       const res = await api.createTask({
-        title: quickTitle.trim(),
+        title,
         priority: quickPriority,
         dueDate: todayISO,
-        courseCode: 'CSE 324',
+        courseCode: quickCategory,
       });
       if (res.success) {
         setTasks((prev) => [res.data, ...prev]);
-        setQuickTitle('');
       }
     } catch (err) {
       alert('Error: ' + err.message);
@@ -100,72 +124,91 @@ export default function TasksPage() {
   const activeTasks = tasks.filter((t) => t.status !== 'completed');
   const completedTasks = tasks.filter((t) => t.status === 'completed');
 
+  const priorityBadge = (p) => {
+    if (p === 'High') {
+      return 'bg-duo-coralTint dark:bg-rose-950/50 text-duo-coral border-[#ffc5c5] dark:border-rose-800/60';
+    }
+    if (p === 'Medium') {
+      return 'bg-duo-amberTint dark:bg-amber-950/40 text-duo-amberDark dark:text-amber-300 border-[#ffe0a6] dark:border-amber-800/50';
+    }
+    return 'bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green border-[#bce99c] dark:border-[#345c22]';
+  };
+
   return (
-    <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark text-ink-primary-light dark:text-ink-primary-dark flex flex-col transition-colors">
+    <div className="min-h-screen flex flex-col md:flex-row bg-canvas-light dark:bg-canvas-dark text-ink-primary-light dark:text-ink-primary-dark transition-colors">
       <Navbar onOpenQuickAdd={() => setQuickAddOpen(true)} onDataRefresh={loadTasks} />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-subtle-light dark:border-border-subtle-dark pb-5">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-7 py-6 sm:py-8 pb-24 md:pb-12 space-y-6">
+        <div className="card-duo p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs font-mono text-brand dark:text-brand-dark px-2 py-0.5 rounded bg-matcha-100/70 dark:bg-matcha-900/30">
-                Action Items
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-serif font-medium tracking-tight">
-              Coursework & Tasks
+            <span className="inline-flex items-center gap-1.5 text-xs font-display font-extrabold text-duo-amberDark dark:text-duo-amber px-2.5 py-0.5 rounded-full bg-duo-amberTint dark:bg-[#2f2412] mb-1.5">
+              <CheckSquare className="w-3.5 h-3.5" />
+              All Tasks & Goals
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-display font-black tracking-tight">
+              Your Tasks
             </h1>
-            <p className="text-xs text-ink-secondary-light dark:text-ink-secondary-dark mt-0.5">
-              Prioritized academic submissions, lab deliverables, and daily study items.
-            </p>
           </div>
 
           <button
             onClick={() => setQuickAddOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-brand hover:bg-brand-light dark:bg-brand-dark dark:hover:bg-brand-dark/90 text-white dark:text-ink-primary-light shadow-xs transition self-start sm:self-auto"
+            className="btn-duo-green inline-flex items-center gap-1.5 px-4 py-2.5 text-xs uppercase self-start sm:self-auto"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4 stroke-[3]" />
             <span>New Task</span>
           </button>
         </div>
 
         {/* Inline Quick Capture */}
-        <form onSubmit={handleQuickAdd} className="flex items-center gap-2">
+        <form onSubmit={handleQuickAdd} className="card-duo p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
           <input
             type="text"
-            placeholder="Capture an academic task or assignment... (Enter to save)"
+            placeholder="Add a task, goal, or reminder... (Enter)"
             value={quickTitle}
             onChange={(e) => setQuickTitle(e.target.value)}
-            className="flex-1 px-3.5 py-2 text-xs rounded-lg bg-surface-light dark:bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark focus:border-brand dark:focus:border-brand-dark outline-none transition text-ink-primary-light dark:text-ink-primary-dark placeholder:text-ink-muted-light dark:placeholder:text-ink-muted-dark shadow-xs"
+            className="flex-1 px-3.5 py-2.5 text-sm font-medium rounded-xl bg-surface-muted-light/70 dark:bg-surface-muted-dark border-2 border-transparent focus:border-duo-green outline-none transition text-ink-primary-light dark:text-ink-primary-dark placeholder:text-ink-muted-light"
           />
-          <select
-            value={quickPriority}
-            onChange={(e) => setQuickPriority(e.target.value)}
-            className="px-2.5 py-2 text-xs rounded-lg bg-surface-light dark:bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark shadow-xs"
-          >
-            <option value="High">High Priority</option>
-            <option value="Medium">Medium Priority</option>
-            <option value="Low">Low Priority</option>
-          </select>
-          <button
-            type="submit"
-            disabled={!quickTitle.trim()}
-            className="px-3.5 py-2 text-xs font-medium rounded-lg bg-brand hover:bg-brand-light dark:bg-brand-dark dark:hover:bg-brand-dark/90 text-white dark:text-ink-primary-light disabled:opacity-30 transition shadow-xs"
-          >
-            Add
-          </button>
+          <div className="flex items-center gap-2">
+            <select
+              value={quickCategory}
+              onChange={(e) => setQuickCategory(e.target.value)}
+              className="px-3 py-2.5 text-xs font-display font-bold rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark border-2 border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark"
+            >
+              <option value="Work">Work</option>
+              <option value="Study">Study</option>
+              <option value="Project">Project</option>
+              <option value="Health">Health</option>
+              <option value="Personal">Personal</option>
+            </select>
+            <select
+              value={quickPriority}
+              onChange={(e) => setQuickPriority(e.target.value)}
+              className="px-3 py-2.5 text-xs font-display font-bold rounded-xl bg-surface-muted-light dark:bg-surface-muted-dark border-2 border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark"
+            >
+              <option value="High">🔥 High</option>
+              <option value="Medium">⚡ Medium</option>
+              <option value="Low">🌿 Low</option>
+            </select>
+            <button
+              type="submit"
+              disabled={!quickTitle.trim()}
+              className="btn-duo-green px-5 py-2.5 text-xs uppercase disabled:opacity-40"
+            >
+              Add
+            </button>
+          </div>
         </form>
 
         {/* Filter Bar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 text-xs bg-surface-muted-light/40 dark:bg-surface-muted-dark/40 p-2 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 text-xs">
           <div className="relative flex-1 max-w-sm">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-ink-muted-light dark:text-ink-muted-dark" />
+            <Search className="w-4 h-4 absolute left-3.5 top-2.5 text-ink-muted-light dark:text-ink-muted-dark" />
             <input
               type="text"
-              placeholder="Filter tasks by name..."
+              placeholder="Search tasks..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-surface-light dark:bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark focus:border-brand dark:focus:border-brand-dark outline-none text-xs placeholder:text-ink-muted-light text-ink-primary-light dark:text-ink-primary-dark"
+              className="w-full pl-10 pr-3.5 py-2 rounded-xl bg-surface-light dark:bg-surface-dark border-2 border-border-subtle-light dark:border-border-subtle-dark focus:border-duo-green outline-none text-xs font-medium placeholder:text-ink-muted-light text-ink-primary-light dark:text-ink-primary-dark"
             />
           </div>
 
@@ -173,7 +216,7 @@ export default function TasksPage() {
             <select
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg bg-surface-light dark:bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark font-medium"
+              className="px-3 py-2 rounded-xl bg-surface-light dark:bg-surface-dark border-2 border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark font-display font-bold"
             >
               <option value="All">All Priorities</option>
               <option value="High">High</option>
@@ -184,92 +227,90 @@ export default function TasksPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg bg-surface-light dark:bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark font-medium"
+              className="px-3 py-2 rounded-xl bg-surface-light dark:bg-surface-dark border-2 border-border-subtle-light dark:border-border-subtle-dark outline-none text-ink-secondary-light dark:text-ink-secondary-dark font-display font-bold"
             >
-              <option value="All">All Statuses</option>
-              <option value="pending">Pending Only</option>
-              <option value="completed">Completed Only</option>
+              <option value="All">All Status</option>
+              <option value="pending">Pending</option>
+              <option value="completed">Completed</option>
             </select>
           </div>
         </div>
 
         {/* Active Task List */}
-        <div className="space-y-2">
-          {activeTasks.length > 0 && (
-            <div className="text-xs font-semibold uppercase tracking-wider text-ink-secondary-light dark:text-ink-secondary-dark flex items-center gap-1.5 pt-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-brand dark:text-brand-dark" />
-              Active ({activeTasks.length})
-            </div>
-          )}
-
-          <div className="divide-y divide-border-subtle-light dark:divide-border-subtle-dark border border-border-subtle-light dark:border-border-subtle-dark rounded-xl bg-surface-light dark:bg-surface-dark overflow-hidden shadow-xs">
-            {activeTasks.length === 0 ? (
-              <p className="py-10 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                No active tasks under current filter.
+        <div className="space-y-3">
+          {activeTasks.length === 0 ? (
+            <div className="card-duo p-8 text-center space-y-2">
+              <ZenMascot mood="celebrate" size={56} className="mx-auto" />
+              <p className="font-display font-extrabold text-base text-ink-primary-light dark:text-ink-primary-dark">
+                All tasks clear!
               </p>
-            ) : (
-              activeTasks.map((task) => (
-                <div
-                  key={task._id}
-                  onClick={() => {
-                    setSelectedTask(task);
-                    setTaskModalOpen(true);
-                  }}
-                  className="py-3.5 px-4 flex items-start justify-between gap-3 group cursor-pointer hover:bg-surface-muted-light/40 dark:hover:bg-surface-muted-dark/40 transition"
+              <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
+                No active tasks match this filter.
+              </p>
+            </div>
+          ) : (
+            activeTasks.map((task) => (
+              <div
+                key={task._id}
+                onClick={() => {
+                  setSelectedTask(task);
+                  setTaskModalOpen(true);
+                }}
+                className="card-duo p-4 flex items-start gap-3.5 group cursor-pointer hover:border-[#a5e878] dark:hover:border-[#4b8532] transition"
+              >
+                <button
+                  onClick={(e) => handleToggleTask(task._id, e)}
+                  title="Mark complete"
+                  className="mt-0.5 w-7 h-7 rounded-xl border-2 border-[#b5ceb0] dark:border-[#3e5c4a] border-b-4 bg-canvas-light dark:bg-canvas-dark hover:border-duo-green hover:bg-duo-greenTint flex items-center justify-center transition active:translate-y-[2px] active:border-b-2 shrink-0"
                 >
-                  <div className="flex items-start gap-3 flex-1 min-w-0">
-                    <button
-                      onClick={(e) => handleToggleTask(task._id, e)}
-                      title="Mark complete"
-                      className="mt-0.5 w-4 h-4 rounded-full border border-matcha-400 dark:border-matcha-600 flex items-center justify-center hover:bg-matcha-100 dark:hover:bg-matcha-900/50 hover:border-brand transition shrink-0 group-hover:scale-105"
-                    >
-                      {task.status === 'completed' && <Check className="w-2.5 h-2.5 text-brand dark:text-brand-dark" />}
-                    </button>
+                  <Check className="w-4 h-4 text-transparent group-hover:text-duo-green transition stroke-[3]" />
+                </button>
 
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-ink-primary-light dark:text-ink-primary-dark group-hover:text-brand dark:group-hover:text-brand-dark transition">
-                        {task.title}
-                      </p>
-                      {task.description && (
-                        <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark line-clamp-1 mt-0.5 leading-relaxed">
-                          {task.description}
-                        </p>
-                      )}
-                      <div className="flex items-center gap-2 mt-1 text-[11px] text-ink-muted-light dark:text-ink-muted-dark font-mono">
-                        <span>Due {task.dueDate}</span>
-                        <span>•</span>
-                        <span className="px-1.5 py-0.2 rounded bg-surface-muted-light dark:bg-surface-muted-dark text-[10px]">
-                          {task.courseCode || 'General'}
-                        </span>
-                      </div>
-                    </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-display font-extrabold text-[15px] text-ink-primary-light dark:text-ink-primary-dark group-hover:text-duo-greenDark dark:group-hover:text-duo-green transition">
+                      {task.title}
+                    </p>
+                    <span
+                      className={`text-[11px] font-display font-extrabold px-2.5 py-0.5 rounded-full border shrink-0 ${priorityBadge(
+                        task.priority
+                      )}`}
+                    >
+                      {task.priority}
+                    </span>
                   </div>
 
-                  <span
-                    className={`text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0 ${
-                      task.priority === 'High'
-                        ? 'text-rose-700 bg-rose-50 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200/50 dark:border-rose-800/40'
-                        : task.priority === 'Medium'
-                        ? 'text-amber-800 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/50 dark:border-amber-800/40'
-                        : 'text-matcha-800 bg-matcha-50 dark:bg-matcha-900/30 dark:text-matcha-300 border border-matcha-200/60 dark:border-matcha-800/40'
-                    }`}
-                  >
-                    {task.priority}
-                  </span>
+                  {task.description && (
+                    <p className="text-xs text-ink-secondary-light dark:text-ink-secondary-dark line-clamp-1 mt-1">
+                      {task.description}
+                    </p>
+                  )}
+
+                  <div className="flex items-center gap-2 mt-2 text-[11px] font-bold">
+                    <span className="px-2 py-0.5 rounded-lg bg-duo-blueTint dark:bg-[#172e3a] text-duo-blueDark dark:text-duo-blue font-display">
+                      {task.courseCode || 'General'}
+                    </span>
+                    <span className="font-mono text-ink-muted-light dark:text-ink-muted-dark">
+                      Due {task.dueDate}
+                    </span>
+                    <span className="ml-auto text-duo-amber font-display font-extrabold flex items-center gap-0.5">
+                      <Zap className="w-3 h-3 fill-current" />+{task.priority === 'High' ? 30 : 20} XP
+                    </span>
+                  </div>
                 </div>
-              ))
-            )}
-          </div>
+              </div>
+            ))
+          )}
         </div>
 
-        {/* Completed Task Section */}
+        {/* Completed Section */}
         {completedTasks.length > 0 && (
-          <div className="space-y-2 pt-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted-light dark:text-ink-muted-dark font-mono">
-              Completed Tasks ({completedTasks.length})
-            </div>
+          <div className="space-y-2.5 pt-2">
+            <h2 className="font-display font-extrabold text-xs uppercase tracking-wider text-ink-muted-light dark:text-ink-muted-dark">
+              Completed ({completedTasks.length})
+            </h2>
 
-            <div className="divide-y divide-border-subtle-light dark:divide-border-subtle-dark border border-border-subtle-light dark:border-border-subtle-dark rounded-xl bg-surface-light/60 dark:bg-surface-dark/60 overflow-hidden">
+            <div className="space-y-2">
               {completedTasks.map((task) => (
                 <div
                   key={task._id}
@@ -277,17 +318,16 @@ export default function TasksPage() {
                     setSelectedTask(task);
                     setTaskModalOpen(true);
                   }}
-                  className="py-3 px-4 flex items-center justify-between gap-3 group cursor-pointer hover:bg-surface-muted-light/30 transition opacity-70 hover:opacity-100"
+                  className="px-4 py-3 rounded-2xl bg-surface-muted-light/70 dark:bg-surface-muted-dark/70 border border-border-subtle-light dark:border-border-subtle-dark flex items-center justify-between gap-3 cursor-pointer hover:opacity-90"
                 >
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <button
                       onClick={(e) => handleToggleTask(task._id, e)}
-                      title="Mark pending"
-                      className="w-4 h-4 rounded-full bg-brand dark:bg-brand-dark text-white flex items-center justify-center shrink-0"
+                      className="w-6 h-6 rounded-lg bg-duo-green text-white flex items-center justify-center shrink-0"
                     >
-                      <Check className="w-2.5 h-2.5" />
+                      <Check className="w-3.5 h-3.5 stroke-[3]" />
                     </button>
-                    <p className="text-xs line-through text-ink-muted-light dark:text-ink-muted-dark truncate">
+                    <p className="text-xs font-semibold line-through text-ink-muted-light dark:text-ink-muted-dark truncate">
                       {task.title}
                     </p>
                   </div>
@@ -301,11 +341,16 @@ export default function TasksPage() {
         )}
       </main>
 
+      <CelebrationToast visible={toast.visible} message={toast.message} xp={toast.xp} />
+
       <QuickAddModal
         isOpen={quickAddOpen}
         onClose={() => setQuickAddOpen(false)}
         initialTab="task"
-        onCreated={() => loadTasks()}
+        onCreated={() => {
+          playPopSound();
+          loadTasks();
+        }}
       />
 
       <TaskModal
