@@ -436,4 +436,12 @@ export const api = {
   },
 
   getHealth: () => request('/health'),
+
+  // AI Assistant Chat
+  chatWithAI: async (payload) => {
+    return request('/ai/chat', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
 };

@@ -21,6 +21,7 @@ import {
   VolumeX,
   Flame,
   UserCheck,
+  Sparkles,
 } from 'lucide-react';
 import { api } from '../lib/api';
 
@@ -41,6 +42,7 @@ export default function Navbar({ onOpenQuickAdd, onDataRefresh, streakCount = 5 
 
   const navItems = [
     { label: 'Today', href: '/', icon: Home, color: 'text-[#58cc02]' },
+    { label: 'Zen AI', href: '/ai', icon: Sparkles, color: 'text-[#58cc02]' },
     { label: 'Calendar', href: '/calendar', icon: CalendarDays, color: 'text-[#1cb0f6]' },
     { label: 'Tasks', href: '/tasks', icon: CheckSquare, color: 'text-[#ff9600]' },
     { label: 'Notes', href: '/notes', icon: BookOpen, color: 'text-[#2bb673]' },
@@ -237,7 +239,16 @@ export default function Navbar({ onOpenQuickAdd, onDataRefresh, streakCount = 5 
           </span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={onOpenQuickAdd}
+            title="Quick Add"
+            className="btn-duo-green px-2.5 py-1.5 text-xs flex items-center gap-1"
+          >
+            <Plus className="w-3.5 h-3.5 stroke-[3]" />
+            <span>Add</span>
+          </button>
+
           <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-duo-amberTint dark:bg-[#2f2412] text-duo-amber font-display font-extrabold text-xs">
             <Flame className="w-3.5 h-3.5 fill-current" />
             <span>{streakCount}</span>
@@ -268,40 +279,15 @@ export default function Navbar({ onOpenQuickAdd, onDataRefresh, streakCount = 5 
       </header>
 
       {/* MOBILE BOTTOM TAB BAR */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-md border-t-2 border-border-subtle-light dark:border-border-subtle-dark px-2 py-1.5 flex items-center justify-around">
-        {navItems.slice(0, 2).map((item) => {
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-md border-t-2 border-border-subtle-light dark:border-border-subtle-dark px-1 py-1.5 flex items-center justify-around">
+        {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-display font-bold ${
-                isActive ? 'text-duo-greenDark dark:text-duo-green' : 'text-ink-muted-light dark:text-ink-muted-dark'
-              }`}
-            >
-              <Icon className="w-5 h-5" />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-
-        <button
-          onClick={onOpenQuickAdd}
-          className="btn-duo-green w-12 h-11 flex items-center justify-center -mt-3 shadow-md"
-          aria-label="Quick Add"
-        >
-          <Plus className="w-5 h-5 stroke-[3]" />
-        </button>
-
-        {navItems.slice(2, 4).map((item) => {
-          const Icon = item.icon;
-          const isActive = pathname === item.href;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-display font-bold ${
+              className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-display font-bold ${
                 isActive ? 'text-duo-greenDark dark:text-duo-green' : 'text-ink-muted-light dark:text-ink-muted-dark'
               }`}
             >
