@@ -1,10 +1,11 @@
 import './globals.css';
 import { ThemeProvider } from '../context/ThemeContext';
 import { AuthProvider } from '../context/AuthContext';
+import AlarmMonitor from '../components/AlarmMonitor';
 
 export const metadata = {
   title: 'ZenSpace — Smart Focus & Productivity Hub',
-  description: 'Fitness-watch-inspired activity rings, focus waves, calendar sync, tasks, and smart coach for everyone.',
+  description: 'Simple, fun, and powerful focus workspace with activity rings, alarms, calendar sync, tasks, and Zen AI.',
 };
 
 export default function RootLayout({ children }) {
@@ -22,6 +23,7 @@ export default function RootLayout({ children }) {
         <ThemeProvider>
           <AuthProvider>
             {children}
+            <AlarmMonitor />
           </AuthProvider>
         </ThemeProvider>
       </body>

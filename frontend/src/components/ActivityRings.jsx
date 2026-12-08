@@ -22,34 +22,30 @@ export default function ActivityRings({
   const focusPct = calcPct(focusMinutes, focusGoal);
   const rhythmPct = calcPct(notesCount + (tasksCompleted > 0 ? 1 : 0), Math.max(2, notesGoal + 1));
 
-  // SVG Ring Geometry (center 70,70)
   const rings = [
     {
-      radius: 56,
+      radius: 54,
       stroke: 10,
       pct: taskPct,
       color: '#58cc02',
       track: 'rgba(88, 204, 2, 0.16)',
       label: 'Tasks',
-      valueText: `${tasksCompleted}/${taskGoal}`,
     },
     {
-      radius: 42,
+      radius: 40,
       stroke: 10,
       pct: focusPct,
       color: '#1cb0f6',
       track: 'rgba(28, 176, 246, 0.16)',
       label: 'Focus',
-      valueText: `${focusMinutes}/${focusGoal}m`,
     },
     {
-      radius: 28,
+      radius: 26,
       stroke: 10,
       pct: rhythmPct,
       color: '#ff9600',
       track: 'rgba(255, 150, 0, 0.18)',
       label: 'Rhythm',
-      valueText: `${rhythmPct}%`,
     },
   ];
 
@@ -65,10 +61,10 @@ export default function ActivityRings({
   };
 
   return (
-    <div className="card-duo p-5 space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <span className="text-[11px] font-display font-extrabold uppercase tracking-wider text-ink-muted-light dark:text-ink-muted-dark">
+    <div className="card-duo p-5 space-y-4 overflow-hidden">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <span className="text-[11px] font-display font-extrabold uppercase tracking-wider text-ink-muted-light dark:text-ink-muted-dark block">
             Daily Activity Rings
           </span>
           <h3 className="font-display font-black text-base text-ink-primary-light dark:text-ink-primary-dark">
@@ -84,7 +80,7 @@ export default function ActivityRings({
             setEditingGoals(!editingGoals);
           }}
           title="Customize daily ring goals"
-          className="p-2 rounded-xl border-2 border-border-subtle-light dark:border-border-subtle-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark text-ink-secondary-light dark:text-ink-secondary-dark transition"
+          className="p-2 rounded-xl border-2 border-border-subtle-light dark:border-border-subtle-dark hover:bg-surface-muted-light dark:hover:bg-surface-muted-dark text-ink-secondary-light dark:text-ink-secondary-dark transition shrink-0"
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
         </button>
@@ -135,26 +131,26 @@ export default function ActivityRings({
           </div>
         </form>
       ) : (
-        <div className="flex items-center gap-5">
-          {/* Concentric Apple-Watch-Style SVG Rings */}
-          <div className="relative w-[136px] h-[136px] shrink-0">
-            <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-5">
+          {/* Concentric SVG Rings */}
+          <div className="relative w-28 h-28 shrink-0">
+            <svg viewBox="0 0 132 132" className="w-full h-full -rotate-90">
               {rings.map((ring) => {
                 const circumference = 2 * Math.PI * ring.radius;
                 const offset = circumference - (ring.pct / 100) * circumference;
                 return (
                   <g key={ring.label}>
                     <circle
-                      cx="70"
-                      cy="70"
+                      cx="66"
+                      cy="66"
                       r={ring.radius}
                       fill="none"
                       stroke={ring.track}
                       strokeWidth={ring.stroke}
                     />
                     <circle
-                      cx="70"
-                      cy="70"
+                      cx="66"
+                      cy="66"
                       r={ring.radius}
                       fill="none"
                       stroke={ring.color}
@@ -178,34 +174,34 @@ export default function ActivityRings({
             </div>
           </div>
 
-          {/* Crisp Telemetry Legend */}
-          <div className="flex-1 space-y-2.5 min-w-0">
-            <div className="flex items-center justify-between text-xs">
+          {/* Spacious Telemetry Legend */}
+          <div className="flex-1 space-y-2.5 min-w-[140px]">
+            <div className="flex items-center justify-between gap-3 text-xs">
               <span className="flex items-center gap-1.5 font-display font-bold text-ink-secondary-light dark:text-ink-secondary-dark">
                 <CheckCircle2 className="w-4 h-4 text-[#58cc02] shrink-0" />
-                Tasks
+                <span>Tasks</span>
               </span>
-              <span className="font-mono font-bold text-[#46a302] dark:text-[#58cc02]">
+              <span className="font-mono font-bold text-[#46a302] dark:text-[#58cc02] whitespace-nowrap">
                 {tasksCompleted}/{taskGoal}
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-3 text-xs">
               <span className="flex items-center gap-1.5 font-display font-bold text-ink-secondary-light dark:text-ink-secondary-dark">
                 <Timer className="w-4 h-4 text-[#1cb0f6] shrink-0" />
-                Focus
+                <span>Focus</span>
               </span>
-              <span className="font-mono font-bold text-[#1899d6] dark:text-[#1cb0f6]">
+              <span className="font-mono font-bold text-[#1899d6] dark:text-[#1cb0f6] whitespace-nowrap">
                 {focusMinutes}/{focusGoal}m
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-3 text-xs">
               <span className="flex items-center gap-1.5 font-display font-bold text-ink-secondary-light dark:text-ink-secondary-dark">
                 <BookOpen className="w-4 h-4 text-[#ff9600] shrink-0" />
-                Rhythm
+                <span>Rhythm</span>
               </span>
-              <span className="font-mono font-bold text-[#e08400] dark:text-[#ff9600]">
+              <span className="font-mono font-bold text-[#e08400] dark:text-[#ff9600] whitespace-nowrap">
                 {rhythmPct}%
               </span>
             </div>

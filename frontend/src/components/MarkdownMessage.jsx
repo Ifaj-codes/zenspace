@@ -1,10 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Copy, Check } from 'lucide-react';
+import { Copy, Check, Eye, Code2 } from 'lucide-react';
 
 function CodeBlock({ language, code }) {
   const [copied, setCopied] = useState(false);
+  const langLower = (language || '').toLowerCase();
+  const isPreviewable = langLower === 'html' || langLower === 'svg';
+  const [tab, setTab] = useState(isPreviewable ? 'preview' : 'code');
 
   const handleCopy = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -14,12 +17,47 @@ function CodeBlock({ language, code }) {
     }
   };
 
+  const buildSrcDoc = () => {
+    if (langLower === 'svg') {
+      return `<!DOCTYPE html><html><body style="margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#ffffff;font-family:system-ui,sans-serif;">${code}</body></html>`;
+    }
+    return code;
+  };
+
   return (
     <div className="my-3 rounded-2xl overflow-hidden border-2 border-[#2a3d32] bg-[#101813] text-[#eef5ef]">
       <div className="flex items-center justify-between px-3.5 py-2 bg-[#17231c] border-b border-[#25362c] text-[11px] font-mono">
-        <span className="uppercase tracking-wider text-[#89e219] font-bold">
-          {language || 'code'}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="uppercase tracking-wider text-[#89e219] font-bold">
+            {language || 'code'}
+          </span>
+
+          {isPreviewable && (
+            <div className="flex items-center gap-1 bg-black/30 p-0.5 rounded-lg ml-1">
+              <button
+                type="button"
+                onClick={() => setTab('preview')}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md transition ${
+                  tab === 'preview' ? 'bg-[#58cc02] text-white font-bold' : 'text-gray-300 hover:text-white'
+                }`}
+              >
+                <Eye className="w-3 h-3" />
+                <span>Preview</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('code')}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md transition ${
+                  tab === 'code' ? 'bg-white/20 text-white font-bold' : 'text-gray-300 hover:text-white'
+                }`}
+              >
+                <Code2 className="w-3 h-3" />
+                <span>Code</span>
+              </button>
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={handleCopy}
@@ -29,17 +67,42 @@ function CodeBlock({ language, code }) {
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
-      <pre className="p-3.5 overflow-x-auto text-xs font-mono leading-relaxed">
-        <code>{code}</code>
-      </pre>
+
+      {isPreviewable && tab === 'preview' ? (
+        <div className="bg-white">
+          <iframe
+            title="Live Artifact Preview"
+            sandbox="allow-scripts"
+            srcDoc={buildSrcDoc()}
+            className="w-full h-72 border-0"
+          />
+        </div>
+      ) : (
+        <pre className="p-3.5 overflow-x-auto text-xs font-mono leading-relaxed">
+          <code>{code}</code>
+        </pre>
+      )}
     </div>
   );
 }
 
 function renderInline(text) {
-  // Split inline code, bold, and italic safely
-  const tokens = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  const tokens = text.split(/(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return tokens.map((part, idx) => {
+    const linkMatch = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (linkMatch) {
+      return (
+        <a
+          key={idx}
+          href={linkMatch[2]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-duo-blueDark dark:text-duo-blue underline font-semibold hover:opacity-80"
+        >
+          {linkMatch[1]}
+        </a>
+      );
+    }
     if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
       return (
         <code
@@ -82,7 +145,6 @@ function renderTextBlock(block, blockIdx) {
       continue;
     }
 
-    // Markdown table detection
     if (trimmed.startsWith('|') && i + 1 < lines.length && lines[i + 1].trim().startsWith('|') && lines[i + 1].includes('-')) {
       const tableLines = [];
       while (i < lines.length && lines[i].trim().startsWith('|')) {
@@ -125,7 +187,6 @@ function renderTextBlock(block, blockIdx) {
       continue;
     }
 
-    // Headings
     if (trimmed.startsWith('### ')) {
       elements.push(
         <h4 key={`h3-${blockIdx}-${i}`} className="font-display font-extrabold text-sm mt-3 mb-1 text-ink-primary-light dark:text-ink-primary-dark">
@@ -154,7 +215,6 @@ function renderTextBlock(block, blockIdx) {
       continue;
     }
 
-    // Blockquote
     if (trimmed.startsWith('> ')) {
       elements.push(
         <blockquote
@@ -168,7 +228,6 @@ function renderTextBlock(block, blockIdx) {
       continue;
     }
 
-    // Unordered list
     if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
       const items = [];
       while (i < lines.length && (lines[i].trim().startsWith('- ') || lines[i].trim().startsWith('* '))) {
@@ -187,7 +246,6 @@ function renderTextBlock(block, blockIdx) {
       continue;
     }
 
-    // Ordered list
     if (/^\d+\.\s/.test(trimmed)) {
       const items = [];
       while (i < lines.length && /^\d+\.\s/.test(lines[i].trim())) {
@@ -206,7 +264,6 @@ function renderTextBlock(block, blockIdx) {
       continue;
     }
 
-    // Regular paragraph
     elements.push(
       <p key={`p-${blockIdx}-${i}`} className="text-sm leading-relaxed my-1.5">
         {renderInline(trimmed)}
@@ -219,7 +276,6 @@ function renderTextBlock(block, blockIdx) {
 }
 
 export default function MarkdownMessage({ content = '' }) {
-  // Separate fenced code blocks cleanly
   const segments = content.split(/(```[\w-]*\n[\s\S]*?```)/g);
 
   return (

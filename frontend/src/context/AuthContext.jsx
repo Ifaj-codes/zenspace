@@ -28,7 +28,20 @@ export const AuthProvider = ({ children }) => {
         const cachedUser = localStorage.getItem('zenspace_user');
         if (cachedUser) {
           try {
-            setUser(JSON.parse(cachedUser));
+            const parsed = JSON.parse(cachedUser);
+            if (parsed?.email === 'student@baiust.edu.bd') {
+              const migrated = {
+                id: parsed.id,
+                name: 'Alex Rivera',
+                email: 'demo@zenspace.app',
+                role: 'Explorer',
+                workspace: 'Personal & Study',
+              };
+              localStorage.setItem('zenspace_user', JSON.stringify(migrated));
+              setUser(migrated);
+            } else {
+              setUser(parsed);
+            }
           } catch {
             // ignore
           }

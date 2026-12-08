@@ -2,10 +2,12 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Sparkles, Send, Plus, ArrowUpRight, Loader2 } from 'lucide-react';
+import { Sparkles, Send, Plus, ArrowUpRight, Loader2, BellRing } from 'lucide-react';
 import ZenMascot from './ZenMascot';
 import MarkdownMessage from './MarkdownMessage';
 import { api, getFocusStats } from '../lib/api';
+import { addAlarm } from '../lib/alarms';
+import { playSuccessChime } from '../lib/sound';
 
 export default function FocusCoach({
   userName = 'there',
@@ -14,17 +16,20 @@ export default function FocusCoach({
   focusMinutes = 25,
   focusGoal = 60,
   onAddMicroTasks,
+  onAlarmAdded,
 }) {
   const [reply, setReply] = useState(null);
   const [microSteps, setMicroSteps] = useState([]);
+  const [alarmConfirm, setAlarmConfirm] = useState('');
   const [prompt, setPrompt] = useState('');
   const [thinking, setThinking] = useState(false);
 
   const pending = tasks.filter((t) => t.status !== 'completed');
 
-  const askRealAI = async (questionText, fallbackFn) => {
+  const askRealAI = async (questionText) => {
     setThinking(true);
     setMicroSteps([]);
+    setAlarmConfirm('');
     try {
       let settings = { provider: 'auto' };
       if (typeof window !== 'undefined') {
@@ -51,12 +56,24 @@ export default function FocusCoach({
             .filter((a) => a.type === 'create_task' && a.title)
             .map((a) => a.title);
           if (steps.length > 0) setMicroSteps(steps);
+
+          // Automatically execute set_alarm actions right away
+          const alarmActs = res.data.actions.filter((a) => a.type === 'set_alarm');
+          alarmActs.forEach((a) => {
+            const created = addAlarm({
+              title: a.title || 'Focus Reminder',
+              time: a.time || '',
+              minutesFromNow: a.minutesFromNow || 0,
+              motivation: a.motivation || '',
+            });
+            playSuccessChime();
+            setAlarmConfirm(`⏰ Alarm set for ${created.displayTime}: ${created.title}`);
+            if (onAlarmAdded) onAlarmAdded(created);
+          });
         }
-      } else if (fallbackFn) {
-        fallbackFn();
       }
     } catch {
-      if (fallbackFn) fallbackFn();
+      setReply('Network hiccup — ekbar abar try koro!');
     } finally {
       setThinking(false);
     }
@@ -64,7 +81,7 @@ export default function FocusCoach({
 
   const runPlanMyDay = () => {
     askRealAI(
-      'Give me a sharp, concise 3-bullet action plan for my day based on my pending tasks, schedule, and Focus Rings.'
+      'Give me a short, friendly 3-bullet action plan for today based on my tasks and rings.'
     );
   };
 
@@ -72,17 +89,17 @@ export default function FocusCoach({
     const target = pending.find((t) => t.priority === 'High') || pending[0];
     if (!target) {
       setMicroSteps([]);
-      setReply('Add a task first, and I will break it into effortless tiny steps!');
+      setReply('Add a task first, tarpor ami oitake 3ta choto step-e bhenge dibo!');
       return;
     }
     askRealAI(
-      `Break down my task "${target.title}" into 3 quick, tiny actionable steps and emit <zenspace-actions> create_task items for them.`
+      `Break down "${target.title}" into 3 quick tiny steps and emit <zenspace-actions> create_task items.`
     );
   };
 
-  const runReadinessCheck = () => {
+  const runMotivateMe = () => {
     askRealAI(
-      `Analyze my Activity Rings right now (${focusMinutes}/${focusGoal} focus mins, ${pending.length} pending tasks) and give encouraging 2-sentence advice.`
+      `Give me a short, energetic motivational pep talk (2 sentences) based on my progress (${focusMinutes}/${focusGoal} focus mins, ${pending.length} pending tasks).`
     );
   };
 
@@ -98,37 +115,37 @@ export default function FocusCoach({
     if (onAddMicroTasks && microSteps.length > 0) {
       onAddMicroTasks(microSteps);
       setMicroSteps([]);
-      setReply('Added those steps straight to your task list! Knock out Step 1 right now.');
+      setReply('Added those 3 tiny steps! Knock out Step 1 right now.');
     }
   };
 
   return (
-    <div className="card-duo p-5 space-y-3.5 bg-gradient-to-br from-white to-[#f2faf4] dark:from-[#18241d] dark:to-[#13211a] flex flex-col justify-between h-full">
-      <div className="space-y-3.5">
+    <div className="card-duo p-5 space-y-3.5 bg-gradient-to-br from-white to-[#f2faf4] dark:from-[#18241d] dark:to-[#13211a] flex flex-col justify-between overflow-hidden">
+      <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <ZenMascot size={36} mood="happy" />
-            <div>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <ZenMascot size={36} mood="happy" className="shrink-0" />
+            <div className="min-w-0">
               <span className="text-[11px] font-display font-extrabold uppercase tracking-wider text-duo-greenDark dark:text-duo-green flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5" />
-                Zen AI Coach
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>Zen AI Coach</span>
               </span>
-              <h3 className="font-display font-black text-sm text-ink-primary-light dark:text-ink-primary-dark">
-                ChatGPT-Powered Helper
+              <h3 className="font-display font-black text-base text-ink-primary-light dark:text-ink-primary-dark truncate">
+                Smart Helper & Alarms
               </h3>
             </div>
           </div>
 
           <Link
             href="/ai"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green text-[11px] font-display font-extrabold hover:opacity-90 transition shrink-0"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-duo-greenTint dark:bg-duo-greenTintDark text-duo-greenDark dark:text-duo-green text-xs font-display font-extrabold hover:opacity-90 transition shrink-0"
           >
             <span>Full Chat</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 
-        {/* 1-Tap AI Coaching Chips */}
+        {/* 1-Tap AI Chips */}
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
@@ -149,30 +166,37 @@ export default function FocusCoach({
           <button
             type="button"
             disabled={thinking}
-            onClick={runReadinessCheck}
+            onClick={runMotivateMe}
             className="px-3 py-1.5 rounded-xl bg-duo-amberTint dark:bg-[#2f2412] text-duo-amberDark dark:text-duo-amber text-xs font-display font-extrabold hover:opacity-90 transition disabled:opacity-50"
           >
-            Check rings
+            Motivate me
           </button>
         </div>
 
-        {/* AI Output Box */}
-        <div className="p-3.5 rounded-2xl bg-surface-muted-light dark:bg-surface-muted-dark border border-border-subtle-light dark:border-border-subtle-dark text-xs leading-relaxed text-ink-primary-light dark:text-ink-primary-dark max-h-56 overflow-y-auto">
+        {/* Clean Unclipped Speech Bubble */}
+        <div className="p-3.5 rounded-2xl bg-surface-muted-light dark:bg-surface-muted-dark border border-border-subtle-light dark:border-border-subtle-dark text-xs leading-relaxed text-ink-primary-light dark:text-ink-primary-dark max-h-44 overflow-y-auto">
           {thinking ? (
             <div className="flex items-center gap-2 py-2 text-duo-greenDark dark:text-duo-green font-display font-bold">
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Zen AI is thinking...</span>
+              <span>Zen AI chinta kortese...</span>
             </div>
           ) : reply ? (
             <MarkdownMessage content={reply} />
           ) : (
-            <p>
-              Hey {userName}! Ask me anything—code, math, study tips, or daily planning. Tap{' '}
+            <p className="text-ink-secondary-light dark:text-ink-secondary-dark font-medium">
+              Hey {userName}! Banglish, বাংলা, ba English-e bolo — amar kache alarm set korte bolo, study plan chao, ba{' '}
               <Link href="/ai" className="font-bold text-duo-greenDark dark:text-duo-green underline">
                 Full Chat
               </Link>{' '}
-              for full ChatGPT mode!
+              open koro!
             </p>
+          )}
+
+          {alarmConfirm && (
+            <div className="mt-2.5 p-2 rounded-xl bg-duo-amberTint dark:bg-[#2f2412] text-duo-amberDark dark:text-duo-amber font-display font-extrabold text-[11px] flex items-center gap-1.5">
+              <BellRing className="w-3.5 h-3.5 shrink-0" />
+              <span>{alarmConfirm}</span>
+            </div>
           )}
 
           {!thinking && microSteps.length > 0 && (
@@ -204,13 +228,13 @@ export default function FocusCoach({
           type="text"
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Ask Zen AI anything..."
-          className="flex-1 px-3 py-2 text-xs rounded-xl bg-surface-light dark:bg-surface-dark border-2 border-border-subtle-light dark:border-border-subtle-dark focus:border-duo-green outline-none text-ink-primary-light dark:text-ink-primary-dark"
+          placeholder="Banglish/English-e jiggesh koro or alarm dao..."
+          className="flex-1 min-w-0 px-3.5 py-2 text-xs rounded-xl bg-surface-light dark:bg-surface-dark border-2 border-border-subtle-light dark:border-border-subtle-dark focus:border-duo-green outline-none text-ink-primary-light dark:text-ink-primary-dark"
         />
         <button
           type="submit"
           disabled={!prompt.trim() || thinking}
-          className="btn-duo-green p-2 rounded-xl disabled:opacity-40"
+          className="btn-duo-green p-2.5 rounded-xl disabled:opacity-40 shrink-0"
           aria-label="Ask AI"
         >
           <Send className="w-3.5 h-3.5" />

@@ -437,11 +437,218 @@ export const api = {
 
   getHealth: () => request('/health'),
 
-  // AI Assistant Chat
+  // AI Assistant Chat (JSON & SSE Streaming)
   chatWithAI: async (payload) => {
-    return request('/ai/chat', {
+    const res = await request('/ai/chat', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+
+    if (res?.data?.fallbackToBrowserDirect && res?.data?.browserDirectPayload) {
+      const { systemPrompt, messages } = res.data.browserDirectPayload;
+      const lastContent = messages?.[messages.length - 1]?.content || '';
+      const seed = Math.floor(Math.random() * 100000);
+      try {
+        let rawText = '';
+        const postRes = await fetch('https://text.pollinations.ai/openai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'openai',
+            messages: [{ role: 'system', content: systemPrompt }, ...messages],
+          }),
+        });
+        const postBody = await postRes.text();
+        if (postRes.ok && postBody) {
+          rawText = JSON.parse(postBody)?.choices?.[0]?.message?.content || '';
+        }
+        if (!rawText) {
+          const getRes = await fetch(
+            `https://text.pollinations.ai/${encodeURIComponent(
+              lastContent.slice(0, 1500)
+            )}?system=${encodeURIComponent(systemPrompt.slice(0, 1200))}&seed=${seed}`
+          );
+          if (getRes.ok) {
+            rawText = await getRes.text();
+          }
+        }
+        if (rawText && !rawText.trim().startsWith('{"status":402')) {
+          let actions = [];
+          const actM = rawText.match(/<zenspace-actions>([\s\S]*?)<\/zenspace-actions>/i);
+          if (actM) {
+            rawText = rawText.replace(/<zenspace-actions>[\s\S]*?<\/zenspace-actions>/gi, '');
+            try {
+              actions = JSON.parse(actM[1].trim());
+            } catch {
+              actions = [];
+            }
+          }
+          return {
+            success: true,
+            data: {
+              ...res.data,
+              reply: rawText.trim(),
+              actions: Array.isArray(actions) ? actions : [],
+              providerUsed: 'zen-browser-direct',
+              fallbackToBrowserDirect: false,
+            },
+          };
+        }
+      } catch {
+        // Fall through to verified tool answer
+      }
+    }
+
+    return res;
+  },
+
+  streamChatWithAI: async (payload, { signal, onStatus, onMeta, onToken, onDone, onError } = {}) => {
+    const token = getAuthToken();
+    const res = await fetch(`${API_BASE}/ai/chat`, {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ ...payload, stream: true }),
+    });
+
+    if (!res.ok || !res.body) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.message || 'AI stream request failed');
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let directFallbackPayload = null;
+    let fallbackReplyBuffer = '';
+    let currentMeta = {};
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const chunks = buffer.split('\n\n');
+      buffer = chunks.pop() || '';
+
+      for (const chunk of chunks) {
+        const lines = chunk.split('\n');
+        let evtName = 'message';
+        let dataStr = '';
+        for (const line of lines) {
+          if (line.startsWith('event:')) evtName = line.slice(6).trim();
+          else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
+        }
+        if (!dataStr) continue;
+        try {
+          const parsed = JSON.parse(dataStr);
+          if (evtName === 'status' && onStatus) onStatus(parsed.status);
+          else if (evtName === 'meta') {
+            currentMeta = parsed;
+            if (parsed.fallbackToBrowserDirect && parsed.browserDirectPayload) {
+              directFallbackPayload = parsed.browserDirectPayload;
+            }
+            if (onMeta) onMeta(parsed);
+          } else if (evtName === 'token') {
+            if (directFallbackPayload) {
+              fallbackReplyBuffer += parsed.token;
+            } else if (onToken) {
+              onToken(parsed.token);
+            }
+          } else if (evtName === 'error' && onError) {
+            onError(parsed.message);
+          }
+        } catch {
+          // ignore partial JSON chunk
+        }
+      }
+    }
+
+    // If server IP hit Pollinations 402 cooldown, retry seamlessly from user's own browser IP (CORS: *)
+    if (directFallbackPayload) {
+      if (onStatus) onStatus('Connecting directly from browser...');
+      try {
+        const directRes = await fetch('https://text.pollinations.ai/openai', {
+          method: 'POST',
+          signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'openai',
+            messages: [
+              { role: 'system', content: directFallbackPayload.systemPrompt },
+              ...directFallbackPayload.messages,
+            ],
+            temperature: 0.65,
+          }),
+        });
+        const directText = await directRes.text();
+        let rawReply = '';
+        if (directRes.ok && directText) {
+          rawReply = JSON.parse(directText)?.choices?.[0]?.message?.content || '';
+        }
+        if (!rawReply) {
+          const lastMsg = directFallbackPayload.messages?.[directFallbackPayload.messages.length - 1]?.content || '';
+          const seed = Math.floor(Math.random() * 100000);
+          const getRes = await fetch(
+            `https://text.pollinations.ai/${encodeURIComponent(
+              lastMsg.slice(0, 1500)
+            )}?system=${encodeURIComponent(directFallbackPayload.systemPrompt.slice(0, 1200))}&seed=${seed}`,
+            { signal }
+          );
+          if (getRes.ok) rawReply = await getRes.text();
+        }
+        if (rawReply && !rawReply.trim().startsWith('{"status":402')) {
+            // Parse council & action blocks cleanly client-side
+            const councilOpinions = [];
+            for (const [tag, expert] of [
+              ['council-strategist', 'Strategist'],
+              ['council-builder', 'Builder'],
+              ['council-critic', 'Critic'],
+            ]) {
+              const m = rawReply.match(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+              if (m) {
+                councilOpinions.push({ expert, opinion: m[1].trim() });
+                rawReply = rawReply.replace(new RegExp(`<${tag}>[\\s\\S]*?<\\/${tag}>`, 'gi'), '');
+              }
+            }
+            let actions = [];
+            const actM = rawReply.match(/<zenspace-actions>([\s\S]*?)<\/zenspace-actions>/i);
+            if (actM) {
+              rawReply = rawReply.replace(/<zenspace-actions>[\s\S]*?<\/zenspace-actions>/gi, '');
+              try {
+                actions = JSON.parse(actM[1].trim());
+              } catch {
+                actions = [];
+              }
+            }
+            rawReply = rawReply.trim();
+            if (onMeta) {
+              onMeta({
+                ...currentMeta,
+                actions: Array.isArray(actions) ? actions : [],
+                councilOpinions: councilOpinions.length ? councilOpinions : currentMeta.councilOpinions,
+                providerUsed: 'zen-browser-direct',
+              });
+            }
+            const tokens = rawReply.match(/\S+\s*|\n+/g) || [rawReply];
+            for (let i = 0; i < tokens.length; i += 3) {
+              if (onToken) onToken(tokens.slice(i, i + 3).join(''));
+              await new Promise((r) => setTimeout(r, 12));
+            }
+            if (onDone) onDone({ ok: true });
+            return;
+        }
+      } catch {
+        // Fall through to verified tool answer if browser direct also failed
+      }
+      if (fallbackReplyBuffer && onToken) {
+        onToken(fallbackReplyBuffer);
+      }
+    }
+
+    if (onDone) onDone({ ok: true });
   },
 };

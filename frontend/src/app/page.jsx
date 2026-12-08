@@ -304,42 +304,38 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* FITNESS-WATCH TELEMETRY ROW: Activity Rings + Live Sprint Timer + Energy Wave & Mapping */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-4 space-y-5">
-            <ActivityRings
-              tasksCompleted={completedTasks.length}
-              taskGoal={focusStats.dailyTaskGoal}
-              focusMinutes={focusStats.focusMinutesToday}
-              focusGoal={focusStats.dailyFocusGoal}
-              notesCount={notes.length}
-              notesGoal={focusStats.dailyNotesGoal}
-              onUpdateGoals={handleUpdateRingGoals}
-            />
-            <FocusTimerWidget
-              tasks={tasks}
-              onCompleteSession={handleCompleteFocusSession}
-            />
-          </div>
+        {/* SIMPLE, SPACIOUS 2x2 TELEMETRY & HELPER GRID (Zero Cramping, Zero Bloat) */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <ActivityRings
+            tasksCompleted={completedTasks.length}
+            taskGoal={focusStats.dailyTaskGoal}
+            focusMinutes={focusStats.focusMinutesToday}
+            focusGoal={focusStats.dailyFocusGoal}
+            notesCount={notes.length}
+            notesGoal={focusStats.dailyNotesGoal}
+            onUpdateGoals={handleUpdateRingGoals}
+          />
 
-          <div className="lg:col-span-4">
-            <FocusWaveMap
-              tasks={tasks}
-              weeklyMinutes={focusStats.weeklyMinutes}
-              focusMinutesToday={focusStats.focusMinutesToday}
-            />
-          </div>
+          <FocusTimerWidget
+            tasks={tasks}
+            onCompleteSession={handleCompleteFocusSession}
+          />
 
-          <div className="lg:col-span-4">
-            <FocusCoach
-              userName={firstName}
-              tasks={tasks}
-              events={events}
-              focusMinutes={focusStats.focusMinutesToday}
-              focusGoal={focusStats.dailyFocusGoal}
-              onAddMicroTasks={handleAddMicroTasks}
-            />
-          </div>
+          <FocusWaveMap
+            tasks={tasks}
+            weeklyMinutes={focusStats.weeklyMinutes}
+            focusMinutesToday={focusStats.focusMinutesToday}
+          />
+
+          <FocusCoach
+            userName={firstName}
+            tasks={tasks}
+            events={events}
+            focusMinutes={focusStats.focusMinutesToday}
+            focusGoal={focusStats.dailyFocusGoal}
+            onAddMicroTasks={handleAddMicroTasks}
+            onAlarmAdded={(a) => showCelebration(`Alarm set: ${a.displayTime}`, 10)}
+          />
         </section>
 
         {/* INSTANT QUICK ADD BAR */}

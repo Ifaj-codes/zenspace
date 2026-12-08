@@ -61,10 +61,10 @@ export default function FocusWaveMap({ tasks = [], weeklyMinutes = [30, 45, 25, 
   const avgMins = Math.round(series.reduce((a, b) => a + b, 0) / series.length);
 
   return (
-    <div className="card-duo p-5 space-y-5">
+    <div className="card-duo p-5 space-y-5 overflow-hidden">
       {/* Focus Energy Wave */}
       <div>
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
           <div>
             <span className="text-[11px] font-display font-extrabold uppercase tracking-wider text-ink-muted-light dark:text-ink-muted-dark flex items-center gap-1">
               <Activity className="w-3.5 h-3.5 text-duo-green" />
