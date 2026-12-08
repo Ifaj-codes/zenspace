@@ -57,7 +57,13 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
-      router.push('/login');
+      router.replace('/login');
+      const fallbackTimer = setTimeout(() => {
+        if (typeof window !== 'undefined' && window.location.pathname === '/') {
+          window.location.assign('/login');
+        }
+      }, 1200);
+      return () => clearTimeout(fallbackTimer);
     }
   }, [authLoading, isAuthenticated, router]);
 
@@ -76,7 +82,10 @@ export default function DashboardPage() {
   }, []);
 
   const loadData = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const [tRes, eRes, nRes, remoteStats] = await Promise.all([
@@ -195,13 +204,18 @@ export default function DashboardPage() {
     showCelebration('Steps added!', 15);
   };
 
-  if (authLoading || (!isAuthenticated && loading)) {
+  if (authLoading || !isAuthenticated) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-canvas-light dark:bg-canvas-dark gap-3">
         <ZenMascot size={64} />
         <p className="font-display font-bold text-sm text-ink-secondary-light dark:text-ink-secondary-dark">
-          Loading ZenSpace...
+          {authLoading ? 'Loading ZenSpace...' : 'Opening Sign In...'}
         </p>
+        {!authLoading && !isAuthenticated && (
+          <Link href="/login" className="btn-duo-green px-4 py-2 text-xs">
+            Continue to Login
+          </Link>
+        )}
       </div>
     );
   }

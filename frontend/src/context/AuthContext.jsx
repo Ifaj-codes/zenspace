@@ -42,13 +42,17 @@ export const AuthProvider = ({ children }) => {
             } else {
               setUser(parsed);
             }
+            setLoading(false);
           } catch {
             // ignore
           }
         }
         try {
-          const res = await api.getMe();
-          if (res.success && res.data) {
+          const timeoutPromise = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('timeout')), 4500)
+          );
+          const res = await Promise.race([api.getMe(), timeoutPromise]);
+          if (res?.success && res?.data) {
             setUser(res.data);
             localStorage.setItem('zenspace_user', JSON.stringify(res.data));
           }
