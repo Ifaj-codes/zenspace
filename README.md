@@ -1,31 +1,53 @@
-# ZenSpace — Smart Focus & Productivity Hub
+# ZenSpace — Focus, Tasks, Calendar & AI Study Workspace
 
-**ZenSpace** is a universal personal productivity workspace combining tasks, interactive scheduling, Markdown notes, smartwatch-inspired focus telemetry, built-in alarms, and a conversational assistant — backed by **Neon Serverless PostgreSQL** and **Next.js 14**.
+**ZenSpace** is a full-stack productivity workspace built with **Next.js 14 (App Router)**, **Tailwind CSS**, and **Neon Serverless PostgreSQL** (with an Express REST API structure in `backend/`). It combines daily task tracking, calendar sync, focus timers & alarms, Markdown notes, and an interactive study assistant under user-scoped PostgreSQL persistence.
+
+- **Live Deployment:** https://zenspace-baiust.vercel.app
+- **Demo Workspace (1-Click on Login):** `demo@zenspace.app` / `password123`
 
 ---
 
 ## Core Features
 
-- **Today Dashboard (`/`):** Time-based greeting, Daily Goal tracker, 3-ring Daily Rings gauge (`Tasks`, `Focus`, `Rhythm`), 7-day Weekly Rhythm wave chart, and Task Balance breakdown.
-- **Focus Timer & Alarms:** Preset focus sprints (`5m`, `15m`, `25m`, `45m`) linked directly to pending tasks, plus persistent background alarms with audio chimes and browser notifications.
-- **Tasks (`/tasks`) & Calendar (`/calendar`):** Quick task capture, search & filters, Month/Week calendar views synced automatically with task deadlines.
-- **Markdown Notes (`/notes`):** Rich Markdown editor, live preview, pinned dashboard cards, and `#tag` filtering.
-- **Workspace Assistant (`/ai` & Quick Assistant):** Supports English, Bengali, and Banglish with `Fast`, `Deep Think`, `Web Search`, and `3-AI Council` modes, file/image upload, voice input, live HTML/SVG preview, persistent memory, and workspace automation (`Auto-Run`, alarms, micro-tasks).
-- **Persistent Multi-Tenant Backend:** Full **Neon PostgreSQL** schema (`zenspace_users`, `zenspace_tasks`, `zenspace_events`, `zenspace_notes`) with bcrypt password hashing, JWT auth, user-scoped ownership enforcement, and 1-click Demo Workspace (`demo@zenspace.app` / `password123`).
+- **Today Dashboard (`/`):** Time-aware greeting, Daily Goal XP bar, Daily Activity Rings (`Tasks`, `Focus`, `Rhythm`), 7-day Weekly Rhythm chart, quick task capture, and pinned notes preview.
+- **Focus Timer & Alarms:** Preset focus sprints (`5m`, `15m`, `25m`, `45m`) linked to pending tasks, plus custom alarms with audio chimes and browser notifications.
+- **Task Manager (`/tasks`):** Priority filtering (`High`, `Medium`, `Low`), search, status toggle, and modal editing (`TaskModal`, `QuickAddModal`).
+- **Calendar Sync (`/calendar`):** Monthly and Weekly views automatically merged with task deadlines via `/api/sync/calendar`.
+- **Markdown Notes (`/notes`):** Rich Markdown editing, live preview, `#tag` search, color labels, and pinned dashboard cards.
+- **Study Assistant (`/ai` & Quick Assistant):** Supports English, Bengali, and Banglish with workspace actions (creating tasks, events, notes, and timers), file/image attachment, voice I/O, and configurable free/BYOK model backends.
+- **Authentication & Themes (`/login`, `/register`):** `bcryptjs` + JWT auth, Light/Dark mode (`ThemeContext`), and 1-click Demo Workspace.
 
 ---
 
-## Deploying to Vercel
+## Tech Stack & Database Schema
 
-1. Import this repository into Vercel and set **Root Directory** to `frontend`.
-2. Connect **Neon Postgres** (sets `DATABASE_URL`) and configure `JWT_SECRET` in Environment Variables.
-3. Deploy — database tables and demo seed initialize automatically on first request.
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend** | Next.js 14 (App Router), React 18, Tailwind CSS, Lucide Icons |
+| **API Routes** | Next.js Route Handlers (`frontend/src/app/api/`) & Express (`backend/`) |
+| **Database** | Neon Serverless PostgreSQL (`@neondatabase/serverless`) |
+| **Auth** | `bcryptjs` + `jsonwebtoken` (JWT Bearer Auth) |
+| **Hosting** | Vercel (Root Directory: `frontend`) |
 
-### Local Development
+Auto-initialized PostgreSQL tables (`frontend/src/lib/db.js`):
+- `zenspace_users`
+- `zenspace_tasks`
+- `zenspace_events`
+- `zenspace_notes`
 
-```bash
-cd frontend
-npm install
-# Configure DATABASE_URL and JWT_SECRET in .env.local (or run without DATABASE_URL for in-memory fallback)
-npm run dev
-```
+---
+
+## Local Setup
+
+1. Clone and install frontend dependencies:
+   ```bash
+   git clone https://github.com/Ifaj-codes/zenspace.git
+   cd zenspace/frontend
+   npm install
+   ```
+2. Copy `frontend/.env.example` to `frontend/.env.local` and configure `DATABASE_URL` and `JWT_SECRET` (runs with in-memory fallback locally if `DATABASE_URL` is omitted).
+3. Start the dev server:
+   ```bash
+   npm run dev
+   ```
+   Open http://localhost:3000 in your browser.
